@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { downloadTekst, naarCsv } from "@/lib/csv";
+import { useNoindex } from "@/lib/noindex";
+
+type Aanmelding = {
+  id: string;
+  voornaam: string;
+  email: string;
+  interesses: string[];
+  aangemeld_op: string;
+};
+
+type Status = "laden" | "uit" | "geenToegang" | "beheerder";
+
+const ALGEMENE_FOUT = "Er ging iets mis. Probeer het later opnieuw.";
+const datum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
+const knopSecundair =
+  "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-5 font-semibold text-aubergine hover:bg-aubergine hover:text-white";
+
+const Inlogscherm = () => {
+  const [email, setEmail] = useState("");
+  const [bezig, setBezig] = useState(false);
+  const [verstuurd, setVerstuurd] = useState(false);
+  const [fout, setFout] = useState("");
+
+  const vraagLink = async (e: FormEvent) => {
+    e.preventDefault();
+    const adres = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    setBezig(true);
+    setFout("");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: adres,
+      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/beheer` },
+    });
+    setBezig(false);
+    // Bij een onbekend adres geeft Supabase een fout; we tonen dezelfde melding, zodat niet te zien is wie toegang heeft.
+    if (error && error.status === 429) return setFout("Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
+    setVerstuurd(true);
+  };
+
+  if (verstuurd) {
+    return (
+      <div role="status" className={kaart}>
+        <h2 className="kop-h2 mb-3">Kijk in je mailbox</h2>
+        <p className="m-0">Als dit adres toegang heeft, staat er nu een inloglink in je mailbox. Open de link op dit apparaat.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={vraagLink} noValidate className={`${kaart} flex flex-col gap-4`}>
+      <h2 className="kop-h2">Inloggen</h2>
+      <p className="m-0 text-gedempt">Je krijgt een inloglink per e-mail. Een wachtwoord is niet nodig.</p>
+      <div className="flex flex-col gap-[0.35rem]">
+        <label htmlFor="beheer-mail" className="font-bold">E-mailadres</label>
+        <input id="beheer-mail" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
+      </div>
+      <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
+      <button type="submit" disabled={bezig} className="knop-primair cursor-pointer border-0 disabled:opacity-70">
+        {bezig ? "Even geduld…" : "Stuur inloglink"}
+      </button>
+    </form>
+  );
+};
+
+const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
+  const [rijen, setRijen] = useState<Aanmelding[] | null>(null);
+  const [fout, setFout] = useState("");
+  const [melding, setMelding] = useState("");
+
+  const laad = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("aanmeldingen")
+      .select("id, voornaam, email, interesses, aangemeld_op")
+      .order("aangemeld_op", { ascending: false });
+    if (error) {
+      setFout(ALGEMENE_FOUT);
+      return;
+    }
+    setRijen(data ?? []);
+  }, []);
+
+  useEffect(() => {
+    laad();
+  }, [laad]);
+
+  const verwijder = async (r: Aanmelding) => {
+    if (!window.confirm(`Aanmelding van ${r.voornaam} (${r.email}) definitief verwijderen?`)) return;
+    setMelding("");
+    const { data, error } = await supabase.from("aanmeldingen").delete().eq("id", r.id).select("id");
+    if (error || !data?.length) {
+      setFout(ALGEMENE_FOUT);
+      return;
+    }
+    setRijen((huidig) => (huidig ?? []).filter((x) => x.id !== r.id));
+    setMelding(`Aanmelding van ${r.voornaam} is verwijderd.`);
+  };
+
+  const exporteer = () => {
+    if (!rijen) return;
+    const csv = naarCsv(
+      ["Voornaam", "E-mail", "Interesses", "Aangemeld op"],
+      rijen.map((r) => [r.voornaam, r.email, r.interesses.join(", "), new Date(r.aangemeld_op).toISOString().slice(0, 10)]),
+    );
+    downloadTekst(`aanmeldingen-naaldenraad-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  };
+
+  return (
+    <div className={`${kaart} flex flex-col gap-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="kop-h2">Aanmeldingen</h2>
+        <button type="button" onClick={onUitloggen} className={knopSecundair}>Uitloggen</button>
+      </div>
+
+      {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
+      <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
+
+      {rijen === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
+
+      {rijen !== null && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0 text-xl font-semibold">
+              {rijen.length} {rijen.length === 1 ? "aanmelding" : "aanmeldingen"}
+            </p>
+            <button type="button" onClick={exporteer} disabled={rijen.length === 0} className="knop-primair cursor-pointer border-0 disabled:opacity-60">
+              Download CSV
+            </button>
+          </div>
+
+          {rijen.length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {rijen.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze p-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 font-bold">{r.voornaam}</p>
+                    <p className="m-0 break-all">{r.email}</p>
+                    <p className="m-0 text-sm text-gedempt">
+                      {r.interesses.length ? r.interesses.join(", ") : "Geen interesse gekozen"} · {datum.format(new Date(r.aangemeld_op))}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => verwijder(r)}
+                    aria-label={`Verwijder aanmelding van ${r.voornaam}`}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border-[1.5px] border-fout bg-white px-4 font-semibold text-fout hover:bg-fout hover:text-white"
+                  >
+                    Verwijderen
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="m-0 text-sm text-gedempt">Tip: download maandelijks de CSV als back-up.</p>
+        </>
+      )}
+    </div>
+  );
+};
+
+const Beheer = () => {
+  useNoindex("Beheer – Naald&Raad");
+  const [sessie, setSessie] = useState<Session | null>(null);
+  const [status, setStatus] = useState<Status>("laden");
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSessie(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSessie(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let actief = true;
+    if (!sessie) {
+      setStatus("uit");
+      return;
+    }
+    setStatus("laden");
+    supabase.rpc("ben_ik_beheerder").then(({ data, error }) => {
+      if (!actief) return;
+      setStatus(!error && data === true ? "beheerder" : "geenToegang");
+    });
+    return () => {
+      actief = false;
+    };
+  }, [sessie]);
+
+  const uitloggen = async () => {
+    await supabase.auth.signOut();
+    setSessie(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-roze px-4 py-10 sm:px-6">
+      <main className="mx-auto flex max-w-[760px] flex-col gap-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="m-0 font-kop text-3xl font-medium text-magenta">Naald&amp;Raad · beheer</h1>
+          <Link to="/" className="inline-flex min-h-[44px] items-center font-semibold">Naar de site</Link>
+        </div>
+        {status === "laden" && <p className="m-0">Laden…</p>}
+        {status === "uit" && <Inlogscherm />}
+        {status === "geenToegang" && (
+          <div role="alert" className={`${kaart} flex flex-col gap-4`}>
+            <h2 className="kop-h2">Geen toegang</h2>
+            <p className="m-0">Met dit account kun je het beheer niet gebruiken. Denk je dat dit niet klopt? Mail naar info@naaldenraad.nl.</p>
+            <button type="button" onClick={uitloggen} className={`${knopSecundair} self-start`}>Uitloggen</button>
+          </div>
+        )}
+        {status === "beheerder" && <Overzicht onUitloggen={uitloggen} />}
+      </main>
+    </div>
+  );
+};
+
+export default Beheer;
