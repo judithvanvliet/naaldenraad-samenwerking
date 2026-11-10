@@ -3,8 +3,9 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
-// Beheer apart laden: de landingspagina blijft licht (geen supabase-js in de hoofdbundel).
+// Beheer en privacy apart laden: de landingspagina blijft licht (geen supabase-js in de hoofdbundel).
 const Beheer = lazy(() => import("./pages/Beheer"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 
 const App = () => (
   <BrowserRouter>
@@ -12,6 +13,7 @@ const App = () => (
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/beheer" element={<Beheer />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
