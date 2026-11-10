@@ -1,0 +1,59 @@
+@import "@fontsource/archivo-narrow/latin-500.css";
+@import "@fontsource/nunito-sans/latin-400.css";
+@import "@fontsource/nunito-sans/latin-600.css";
+@import "@fontsource/nunito-sans/latin-700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  body {
+    @apply bg-creme font-tekst text-aubergine antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    margin: 0;
+  }
+  a {
+    @apply text-magenta;
+  }
+  a:hover {
+    @apply text-aubergine;
+  }
+  :focus-visible {
+    outline: 3px solid #a31866;
+    outline-offset: 2px;
+  }
+  /* Ruimte voor ankerlinks */
+  section[id] {
+    scroll-margin-top: 1rem;
+  }
+}
+
+@layer components {
+  .kop-h2 {
+    @apply m-0 font-kop text-[2rem] font-medium leading-[1.1] text-magenta sm:text-[2.25rem];
+  }
+  .knop-primair {
+    @apply inline-flex min-h-[48px] items-center justify-center rounded-full bg-magenta px-6 font-bold text-white no-underline hover:bg-aubergine hover:text-white;
+  }
+  .invoer {
+    @apply min-h-[48px] rounded-[10px] border-[1.5px] border-oudroze bg-white px-[0.9rem] text-aubergine;
+    font: inherit;
+  }
+  .sr-only-veld {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
