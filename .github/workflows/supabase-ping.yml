@@ -1,0 +1,38 @@
+name: Supabase wekelijkse ping
+
+# Supabase free pauzeert na ± 7 dagen zonder activiteit. Deze job doet wekelijks één lichte query
+# (public.ping(), raakt geen tabellen). Let op: GitHub zet geplande workflows uit na 60 dagen zonder
+# repo-activiteit; daarom draait daarnaast een externe uptime-monitor (zie README).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # elke maandag 06:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_ANON_KEY}" ]; then
+            echo "Repo-secrets SUPABASE_URL en/of SUPABASE_ANON_KEY ontbreken." >&2
+            exit 1
+          fi
+          antwoord=$(curl -fsS --max-time 30 -X POST "${SUPABASE_URL}/rest/v1/rpc/ping" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          if [ "${antwoord}" != "true" ]; then
+            echo "Onverwacht antwoord van ping." >&2
+            exit 1
+          fi
+          echo "Database bereikbaar."

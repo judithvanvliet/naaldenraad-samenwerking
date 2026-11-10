@@ -12,3 +12,4 @@ supabase/functions/.env
 *.log
 .vscode/*
 .idea
+.claude/
