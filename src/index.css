@@ -23,7 +23,7 @@
     margin: 0;
   }
   a {
-    @apply text-magenta;
+    @apply text-magenta underline underline-offset-2;
   }
   a:hover {
     @apply text-aubergine;

@@ -9,7 +9,7 @@ const Hero = () => (
           alt="Naald&Raad"
           width={640}
           height={640}
-          fetchPriority="high"
+          {...{ fetchpriority: "high" }}
           className="block h-auto w-full max-w-[400px]"
         />
       </div>

@@ -23,7 +23,7 @@ const OverJudith = () => (
           Of je nu nog nooit achter een naaimachine hebt gezeten of al jaren naait: ik help je verder, in je eigen tempo.
         </p>
         <p className="m-0">
-          <a href={BEDRIJF.websiteJudith} className="font-bold" rel="noopener noreferrer">
+          <a href={BEDRIJF.websiteJudith} className="inline-flex min-h-[44px] items-center font-bold" rel="noopener noreferrer">
             Bekijk mijn eigen werk op judithvanvliet.nl
           </a>
         </p>

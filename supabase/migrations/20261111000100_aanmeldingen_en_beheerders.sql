@@ -70,8 +70,9 @@ create policy "Beheerders verwijderen aanmeldingen"
   using ((select privaat.is_beheerder()));
 
 -- Lichte ping tegen de database voor de wekelijkse GitHub Action (voorkomt pauzeren op het free plan).
--- Raakt geen tabellen en geeft geen gegevens prijs.
-create or replace function public.ping()
+-- Raakt geen tabellen en geeft geen gegevens prijs. De parameter apikey wordt genegeerd; die is er alleen
+-- zodat een uptime-monitor GET /rest/v1/rpc/ping?apikey=<anon-key> kan aanroepen.
+create or replace function public.ping(apikey text default null)
 returns boolean
 language sql
 stable
@@ -80,5 +81,5 @@ set search_path = ''
 as $$
   select true;
 $$;
-revoke all on function public.ping() from public;
-grant execute on function public.ping() to anon, authenticated;
+revoke all on function public.ping(text) from public;
+grant execute on function public.ping(text) to anon, authenticated;
