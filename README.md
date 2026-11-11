@@ -52,7 +52,7 @@ Alle stappen hieronder voert John zelf uit. Sleutels nooit in code, repo of chat
 ```bash
 npx supabase login
 npx supabase link --project-ref fprvnkfniglemacptxtw
-npx supabase db push                                   # migraties in supabase/migrations
+npx supabase db push --remote                          # migraties in supabase/migrations (zonder --remote: lokale stack)
 npx supabase secrets set TURNSTILE_SECRET_KEY=<TURNSTILE_SECRET_KEY>
 npx supabase functions deploy aanmelden --no-verify-jwt
 ```
