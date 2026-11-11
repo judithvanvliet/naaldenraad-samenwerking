@@ -45,13 +45,13 @@ Inloglinks voor `/beheer` komen lokaal binnen in Mailpit: http://127.0.0.1:55324
 De lokale testbeheerder is `test-beheerder@example.test` (`supabase/seed.sql`). Maak die gebruiker aan via
 de Auth-admin-API of Studio; signups staan uit.
 
-## Productie: Supabase (project van Judith, regio Frankfurt)
+## Productie: Supabase (project van Judith, regio eu-west-1, Ierland)
 
 Alle stappen hieronder voert John zelf uit. Sleutels nooit in code, repo of chat.
 
 ```bash
 npx supabase login
-npx supabase link --project-ref <PROJECT_REF>
+npx supabase link --project-ref fprvnkfniglemacptxtw
 npx supabase db push                                   # migraties in supabase/migrations
 npx supabase secrets set TURNSTILE_SECRET_KEY=<TURNSTILE_SECRET_KEY>
 npx supabase functions deploy aanmelden --no-verify-jwt
@@ -103,7 +103,7 @@ Environment variables (Site configuration → Environment variables), alleen pub
 
 | Variabele | Waarde |
 |---|---|
-| `VITE_SUPABASE_URL` | `https://<PROJECT_REF>.supabase.co` |
+| `VITE_SUPABASE_URL` | `https://fprvnkfniglemacptxtw.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | anon/publishable key uit Supabase → Project Settings → API |
 | `VITE_TURNSTILE_SITE_KEY` | site key uit Cloudflare Turnstile |
 
@@ -113,7 +113,7 @@ Environment variables (Site configuration → Environment variables), alleen pub
   `Permissions-Policy`, `X-Frame-Options`, HSTS.
 - `X-Robots-Tag: noindex` en `no-store` op `/beheer`.
 
-Tip: vervang na livegang `https://*.supabase.co` in de CSP door `https://<PROJECT_REF>.supabase.co`.
+De CSP staat al op dit ene project (`https://fprvnkfniglemacptxtw.supabase.co`). Wissel je van project, pas dan ook `connect-src` in `netlify.toml` aan.
 
 Let op: de Edge Function accepteert alleen verzoeken vanaf `https://naaldenraad.nl`, `https://www.naaldenraad.nl`
 en localhost. Op een `*.netlify.app`-preview werkt het formulier dus niet. Dat is bewust.
@@ -136,20 +136,20 @@ de doorverwijzing van `www` naar het hoofddomein.
 
 1. **GitHub Action** `.github/workflows/supabase-ping.yml`: elke maandag één `rpc/ping` (raakt geen tabellen).
    Zet in GitHub → Settings → Secrets and variables → Actions:
-   - `SUPABASE_URL` = `https://<PROJECT_REF>.supabase.co`
+   - `SUPABASE_URL` = `https://fprvnkfniglemacptxtw.supabase.co`
    - `SUPABASE_ANON_KEY` = de publieke anon-key
    Test met *Actions → Supabase wekelijkse ping → Run workflow*.
    GitHub schakelt geplande workflows uit na 60 dagen zonder repo-activiteit; daarom ook punt 2.
 2. **Externe uptime-monitor** (gratis, bijv. UptimeRobot of Better Stack), met mailmelding naar John:
    - Monitor A, HTTP(s): `https://naaldenraad.nl`, elke 5 minuten.
-   - Monitor B, keyword: `https://<PROJECT_REF>.supabase.co/rest/v1/rpc/ping?apikey=<ANON_KEY>`,
+   - Monitor B, keyword: `https://fprvnkfniglemacptxtw.supabase.co/rest/v1/rpc/ping?apikey=<ANON_KEY>`,
      sleutelwoord `true`, elke 12–24 uur (lokaal getest: GET geeft `true`). Dit houdt ook de database
      wakker. Controleer na het aanmaken dat de monitor groen wordt.
 3. **Maandelijkse back-up**: Judith downloadt in `/beheer` de CSV en bewaart die.
 
 ## Checklist voor John
 
-- [ ] GitHub-repo (privé) aanmaken en pushen.
+- [x] GitHub-repo (privé) aanmaken en pushen.
 - [ ] Supabase: link, `db push`, secret zetten, functie deployen (zie boven).
 - [ ] Supabase-dashboard: signups uit, URL-configuratie, Judith als gebruiker, NL-mailtekst.
 - [ ] Judiths Gmail-adres in `public.beheerders`.
