@@ -117,6 +117,12 @@ Environment variables (Site configuration → Environment variables), alleen pub
 
 De CSP staat al op dit ene project (`https://fprvnkfniglemacptxtw.supabase.co`). Wissel je van project, pas dan ook `connect-src` in `netlify.toml` aan.
 
+Stand 12-11-2026: project `naaldenraad` in team Naald&Raad, gekoppeld aan `judithvanvliet/naaldenraad` (main),
+eerste deploy geslaagd op `https://naaldenraad.netlify.app`. Netlify maakt nieuwe projecten standaard **Private**
+(bezoekers zonder Netlify-login krijgen 401). Zet bij livegang *Project overview → Make public*.
+Laat bij `VITE_*`-variabelen *Contains secret values* uit: het zijn publieke waarden en de secret-scan zou de build
+anders stoppen.
+
 Let op: de Edge Function accepteert alleen verzoeken vanaf `https://naaldenraad.nl`, `https://www.naaldenraad.nl`
 en localhost. Op een `*.netlify.app`-preview werkt het formulier dus niet. Dat is bewust.
 
@@ -181,7 +187,8 @@ de doorverwijzing van `www` naar het hoofddomein.
 - [ ] Judiths Gmail-adres in `public.beheerders`.
 - [ ] Security Advisor draaien en meldingen oplossen of motiveren.
 - [ ] Turnstile-widget met hostnames; site key in Netlify.
-- [ ] Netlify-site koppelen, env-variabelen zetten, deploy controleren.
+- [x] Netlify-site koppelen, env-variabelen zetten, deploy controleren.
+- [ ] Netlify-project op *Make public* zetten bij livegang.
 - [ ] Mailbox en MX-record voor info@naaldenraad.nl bij Mijndomein; SMTP-host noteren.
 - [ ] Custom SMTP in Supabase en Nederlandse magic-link-mail.
 - [ ] DNS bij Mijndomein (pas na MX); https op `naaldenraad.nl` en `www`.
