@@ -193,7 +193,6 @@ de doorverwijzing van `www` naar het hoofddomein.
 
 - [ ] Vestigingsadres voor de site (thuisadres of ander adres) en KvK-nummer.
 - [ ] Btw-id alleen als je btw-plichtig bent.
-- [ ] Kids Studio: klopt "in blokken van vakantie tot vakantie"?
 - [ ] Foto's: één van jezelf, twee van les/werk (anders blijven het neutrale vlakken).
 - [ ] Akkoord op de tekst "Over Judith".
 - [ ] Privacyverklaring lezen en goedkeuren.
@@ -211,7 +210,6 @@ de doorverwijzing van `www` naar het hoofddomein.
 | `[FOTO detail van eigen werk]` | `src/lib/inhoud.ts` → `FOTOS.werk` | idem |
 | `[FOTO Judith]` | `src/lib/inhoud.ts` → `FOTOS.judith` | idem |
 | CONCEPT-blok | `src/pages/Privacy.tsx` | Weghalen na akkoord Judith |
-| Kids Studio-blokken | `src/components/Lessen.tsx` | Tekst aanpassen als Judith dat vraagt |
 
 Zolang een foto ontbreekt, toont de site een neutraal vlak in huisstijl. De placeholdertekst is alleen in
 ontwikkelmodus zichtbaar.

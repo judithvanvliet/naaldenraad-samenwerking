@@ -16,9 +16,8 @@ const LESSEN = [
   },
   {
     titel: "Kids Studio",
-    // Blokken "van vakantie tot vakantie" nog te bevestigen door Judith (open punt 2).
     tekst:
-      "Op woensdagmiddag leren creatieve kinderen vanaf 8 jaar naaien. In blokken van vakantie tot vakantie maken ze toegankelijke projecten, zoals een etui of een scrunchie.",
+      "Op woensdagmiddag leren creatieve kinderen vanaf 8 jaar naaien. In blokken van vier weken maken ze toegankelijke projecten, zoals een etui of een scrunchie.",
   },
 ];
 
