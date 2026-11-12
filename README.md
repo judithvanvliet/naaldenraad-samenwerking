@@ -120,6 +120,29 @@ en localhost. Op een `*.netlify.app`-preview werkt het formulier dus niet. Dat i
 
 ## DNS bij Mijndomein (nameservers blijven bij Mijndomein)
 
+### Eerst: mail regelen (vóór het omzetten van de A-records)
+
+Stand 12-11-2026, gecontroleerd via openbare DNS:
+- `naaldenraad.nl` heeft **geen MX-record**.
+- `@`, `mail` en `smtp` wijzen naar Mijndomein-webhosting (`213.249.67.10`, AAAA `2a01:448:2001::10`). Op dat
+  adres reageren poort 465 en 587 niet.
+- SPF: `v=spf1 a mx include:spf.mijndomeinhosting.nl -all`.
+
+Zonder MX probeert een verzender het A-record van het domein. Als `@` naar Netlify gaat, kan mail aan
+info@naaldenraad.nl dus wegvallen. Doe daarom eerst dit:
+
+1. Mijndomein-klantpaneel → E-mail: controleer of er een mailbox info@naaldenraad.nl bestaat; maak hem anders aan.
+2. Controleer dat Mijndomein daarbij een **MX-record** aanmaakt (DNS-instellingen). Zet er anders zelf een met de
+   waarde die Mijndomein opgeeft.
+3. Stuur een testmail naar info@naaldenraad.nl en controleer dat die binnenkomt.
+4. Noteer de **SMTP-host** uit de mailbox-instellingen. Die is nodig voor custom SMTP in Supabase
+   (Authentication → Emails → SMTP Settings: afzender en gebruikersnaam `info@naaldenraad.nl`, poort 465).
+   Pas daarna is de Nederlandse magic-link-mail in te stellen.
+5. Controleer het SPF-record na de omzetting. Het `a`-mechanisme wijst dan naar Netlify; laat `include:` voor
+   Mijndomein staan.
+
+### Daarna: website naar Netlify
+
 In Netlify: *Domain management → Add a domain* → `naaldenraad.nl`, primair domein = `naaldenraad.nl`.
 Daarna bij Mijndomein → DNS-instellingen:
 
@@ -128,8 +151,9 @@ Daarna bij Mijndomein → DNS-instellingen:
 | A | `@` | `75.2.60.5` (Netlify load balancer; controleer de waarde die Netlify toont) |
 | CNAME | `www` | `<site-naam>.netlify.app` |
 
-Bestaande A-/AAAA-records voor `@` en `www` die naar Mijndomein-hosting wijzen verwijderen. MX-records voor
-info@naaldenraad.nl **niet** aanraken. Netlify regelt daarna automatisch het Let's Encrypt-certificaat en
+Bestaande A-/AAAA-records voor `@` en `www` die naar Mijndomein-hosting wijzen verwijderen. Laat ook de
+AAAA-record niet staan, anders gaat IPv6-verkeer nog naar de oude hosting. MX-records (zie hierboven) **niet**
+aanraken. Netlify regelt daarna automatisch het Let's Encrypt-certificaat en
 de doorverwijzing van `www` naar het hoofddomein.
 
 ## Continuïteit (Supabase free pauzeert na ± 7 dagen zonder activiteit)
@@ -156,7 +180,9 @@ de doorverwijzing van `www` naar het hoofddomein.
 - [ ] Security Advisor draaien en meldingen oplossen of motiveren.
 - [ ] Turnstile-widget met hostnames; site key in Netlify.
 - [ ] Netlify-site koppelen, env-variabelen zetten, deploy controleren.
-- [ ] DNS bij Mijndomein; https op `naaldenraad.nl` en `www`.
+- [ ] Mailbox en MX-record voor info@naaldenraad.nl bij Mijndomein; SMTP-host noteren.
+- [ ] Custom SMTP in Supabase en Nederlandse magic-link-mail.
+- [ ] DNS bij Mijndomein (pas na MX); https op `naaldenraad.nl` en `www`.
 - [ ] GitHub-secrets voor de ping-Action; workflow handmatig één keer draaien.
 - [ ] Uptime-monitor A en B aanmaken.
 - [ ] Testaanmelding op productie, Judith ziet die in `/beheer`, CSV, verwijderen.
