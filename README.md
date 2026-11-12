@@ -4,6 +4,8 @@ Landingspagina en nieuwsbriefinschrijving voor Naald&Raad (naailessen in Noordwi
 Stack: Vite + React + TypeScript + Tailwind (Lovable-structuur), Supabase (database, auth, Edge Function),
 Cloudflare Turnstile, hosting op Netlify.
 
+Repo: `judithvanvliet/naaldenraad` (privé, eigendom Judith). `JonsTankesmed` heeft schrijfrechten.
+
 | Pad | Wat |
 |---|---|
 | `/` | Landingspagina met startscherm (alleen eerste bezoek) en aanmeldformulier |
@@ -173,7 +175,7 @@ de doorverwijzing van `www` naar het hoofddomein.
 
 ## Checklist voor John
 
-- [x] GitHub-repo (privé) aanmaken en pushen.
+- [x] GitHub-repo (privé) op Judiths account, JonsTankesmed als collaborator, historie gepusht.
 - [ ] Supabase: link, `db push`, secret zetten, functie deployen (zie boven).
 - [ ] Supabase-dashboard: signups uit, URL-configuratie, Judith als gebruiker, NL-mailtekst.
 - [ ] Judiths Gmail-adres in `public.beheerders`.
