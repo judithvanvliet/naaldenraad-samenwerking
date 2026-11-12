@@ -128,26 +128,26 @@ en localhost. Op een `*.netlify.app`-preview werkt het formulier dus niet. Dat i
 
 ## DNS bij Mijndomein (nameservers blijven bij Mijndomein)
 
-### Eerst: mail regelen (vóór het omzetten van de A-records)
+### Mail: er is nog geen mailbox (los van de website)
 
-Stand 12-11-2026, gecontroleerd via openbare DNS:
-- `naaldenraad.nl` heeft **geen MX-record**.
-- `@`, `mail` en `smtp` wijzen naar Mijndomein-webhosting (`213.249.67.10`, AAAA `2a01:448:2001::10`). Op dat
-  adres reageren poort 465 en 587 niet.
-- SPF: `v=spf1 a mx include:spf.mijndomeinhosting.nl -all`.
+Stand 12-11-2026, DNS-lijst bij Mijndomein bekeken: A en AAAA voor `naaldenraad.nl` en `*.naaldenraad.nl` naar de
+oude hosting, CNAME `_dmarc` → `dmarc-reject.mijndomein.nl`, het SPF-record en **geen MX-record**. Er is dus geen
+mailpakket: mail aan info@naaldenraad.nl komt nergens aan. De DNS kan daarom zonder risico voor mail naar Netlify.
 
-Zonder MX probeert een verzender het A-record van het domein. Als `@` naar Netlify gaat, kan mail aan
-info@naaldenraad.nl dus wegvallen. Doe daarom eerst dit:
+Wel nodig vóór livegang, want info@ staat in de footer en de privacyverklaring (contact, afmelden, AVG-verzoeken):
+1. Judith neemt een mailpakket (Mijndomein of elders) of een doorstuuradres naar haar Gmail.
+2. De provider zet MX-, SPF- en DKIM-records en vervangt `_dmarc`. Laat die records daarna staan.
+3. Testmail naar info@naaldenraad.nl.
+4. Alleen bij een echte mailbox: SMTP-host noteren voor custom SMTP in Supabase (afzender en gebruikersnaam
+   `info@naaldenraad.nl`, poort 465). Pas daarna is de Nederlandse magic-link-mail in te stellen.
 
-1. Mijndomein-klantpaneel → E-mail: controleer of er een mailbox info@naaldenraad.nl bestaat; maak hem anders aan.
-2. Controleer dat Mijndomein daarbij een **MX-record** aanmaakt (DNS-instellingen). Zet er anders zelf een met de
-   waarde die Mijndomein opgeeft.
-3. Stuur een testmail naar info@naaldenraad.nl en controleer dat die binnenkomt.
-4. Noteer de **SMTP-host** uit de mailbox-instellingen. Die is nodig voor custom SMTP in Supabase
-   (Authentication → Emails → SMTP Settings: afzender en gebruikersnaam `info@naaldenraad.nl`, poort 465).
-   Pas daarna is de Nederlandse magic-link-mail in te stellen.
-5. Controleer het SPF-record na de omzetting. Het `a`-mechanisme wijst dan naar Netlify; laat `include:` voor
-   Mijndomein staan.
+**Let op Supabase:** custom SMTP staat op productie aan met host `mail.naaldenraad.nl`. Dat is geen mailserver,
+dus inloglinks worden nu niet verstuurd. Zet *Authentication → Emails → SMTP Settings → Enable custom SMTP* uit
+tot stap 4 klaar is; dan verstuurt Supabase de (Engelse) standaardmail.
+
+Gebruik geen `supabase config push` voor productie: het bestand declareert ook lokale waarden (MFA, pooler,
+storage) die productie zouden overschrijven. Site-URL, redirects en "signups uit" staan al goed (gecontroleerd
+met `supabase config diff`).
 
 ### Daarna: website naar Netlify
 
@@ -158,6 +158,10 @@ Daarna bij Mijndomein → DNS-instellingen:
 |---|---|---|
 | A | `@` | `75.2.60.5` (Netlify load balancer; controleer de waarde die Netlify toont) |
 | CNAME | `www` | `<site-naam>.netlify.app` |
+
+Netlify-kant is klaar (12-11-2026): `naaldenraad.nl` primair, `www` stuurt door, A-record bevestigd `75.2.60.5`.
+Bij Mijndomein (door Judith): A `naaldenraad.nl` → `75.2.60.5`; AAAA `naaldenraad.nl`, A `*.naaldenraad.nl` en
+AAAA `*.naaldenraad.nl` verwijderen; CNAME `www` → `naaldenraad.netlify.app` toevoegen; `_dmarc` en SPF laten staan.
 
 Bestaande A-/AAAA-records voor `@` en `www` die naar Mijndomein-hosting wijzen verwijderen. Laat ook de
 AAAA-record niet staan, anders gaat IPv6-verkeer nog naar de oude hosting. MX-records (zie hierboven) **niet**
@@ -189,9 +193,10 @@ de doorverwijzing van `www` naar het hoofddomein.
 - [ ] Turnstile-widget met hostnames; site key in Netlify.
 - [x] Netlify-site koppelen, env-variabelen zetten, deploy controleren.
 - [ ] Netlify-project op *Make public* zetten bij livegang.
-- [ ] Mailbox en MX-record voor info@naaldenraad.nl bij Mijndomein; SMTP-host noteren.
+- [ ] Mailpakket of doorsturen voor info@naaldenraad.nl (er is nu geen mail); bij mailbox SMTP-host noteren.
+- [ ] Custom SMTP in Supabase uitzetten tot er een werkende mailbox is.
 - [ ] Custom SMTP in Supabase en Nederlandse magic-link-mail.
-- [ ] DNS bij Mijndomein (pas na MX); https op `naaldenraad.nl` en `www`.
+- [ ] DNS bij Mijndomein (Judith, instructie 12-11 verstuurd); https op `naaldenraad.nl` en `www`.
 - [ ] GitHub-secrets voor de ping-Action; workflow handmatig één keer draaien.
 - [ ] Uptime-monitor A en B aanmaken.
 - [ ] Testaanmelding op productie, Judith ziet die in `/beheer`, CSV, verwijderen.
