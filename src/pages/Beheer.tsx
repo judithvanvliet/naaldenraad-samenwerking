@@ -15,22 +15,48 @@ type Aanmelding = {
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
 
-const ALGEMENE_FOUT = "Er ging iets mis. Probeer het later opnieuw.";
+const TEASER = import.meta.env.VITE_TEASER === "true";
+const ALGEMENE_FOUT ="Er ging iets mis. Probeer het later opnieuw.";
 const datum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
 const knopSecundair =
   "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-5 font-semibold text-aubergine hover:bg-aubergine hover:text-white";
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_WACHTWOORD = 12;
+const linkKnop = "cursor-pointer self-start border-0 bg-transparent p-0 font-semibold text-aubergine underline min-h-[44px]";
+
 const Inlogscherm = () => {
+  const [metLink, setMetLink] = useState(false);
   const [email, setEmail] = useState("");
+  const [wachtwoord, setWachtwoord] = useState("");
   const [bezig, setBezig] = useState(false);
   const [verstuurd, setVerstuurd] = useState(false);
   const [fout, setFout] = useState("");
 
+  const wissel = () => {
+    setMetLink((m) => !m);
+    setFout("");
+  };
+
+  const logIn = async (e: FormEvent) => {
+    e.preventDefault();
+    const adres = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    if (!wachtwoord) return setFout("Vul je wachtwoord in.");
+    setBezig(true);
+    setFout("");
+    const { error } = await supabase.auth.signInWithPassword({ email: adres, password: wachtwoord });
+    setBezig(false);
+    if (!error) return; // onAuthStateChange in Beheer neemt het over
+    if (error.status === 429) return setFout("Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
+    setFout("E-mailadres of wachtwoord klopt niet. Nog geen wachtwoord? Log in met een inloglink en stel er een in.");
+  };
+
   const vraagLink = async (e: FormEvent) => {
     e.preventDefault();
     const adres = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
     setBezig(true);
     setFout("");
     const { error } = await supabase.auth.signInWithOtp({
@@ -53,17 +79,97 @@ const Inlogscherm = () => {
   }
 
   return (
-    <form onSubmit={vraagLink} noValidate className={`${kaart} flex flex-col gap-4`}>
+    <form onSubmit={metLink ? vraagLink : logIn} noValidate className={`${kaart} flex flex-col gap-4`}>
       <h2 className="kop-h2">Inloggen</h2>
-      <p className="m-0 text-gedempt">Je krijgt een inloglink per e-mail. Een wachtwoord is niet nodig.</p>
+      <p className="m-0 text-gedempt">
+        {metLink ? "Je krijgt een inloglink per e-mail." : "Log in met je e-mailadres en wachtwoord."}
+      </p>
       <div className="flex flex-col gap-[0.35rem]">
         <label htmlFor="beheer-mail" className="font-bold">E-mailadres</label>
-        <input id="beheer-mail" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
+        <input id="beheer-mail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
       </div>
+      {!metLink && (
+        <div className="flex flex-col gap-[0.35rem]">
+          <label htmlFor="beheer-wachtwoord" className="font-bold">Wachtwoord</label>
+          <input
+            id="beheer-wachtwoord"
+            type="password"
+            autoComplete="current-password"
+            value={wachtwoord}
+            onChange={(e) => setWachtwoord(e.target.value)}
+            className="invoer"
+          />
+        </div>
+      )}
       <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
       <button type="submit" disabled={bezig} className="knop-primair cursor-pointer border-0 disabled:opacity-70">
-        {bezig ? "Even geduld…" : "Stuur inloglink"}
+        {bezig ? "Even geduld…" : metLink ? "Stuur inloglink" : "Inloggen"}
       </button>
+      <button type="button" onClick={wissel} className={linkKnop}>
+        {metLink ? "Inloggen met wachtwoord" : "Wachtwoord vergeten of nog geen wachtwoord? Stuur me een inloglink"}
+      </button>
+    </form>
+  );
+};
+
+/** Wachtwoord instellen of wijzigen voor wie al is ingelogd (bijvoorbeeld via een inloglink). */
+const WachtwoordInstellen = () => {
+  const [open, setOpen] = useState(false);
+  const [nieuw, setNieuw] = useState("");
+  const [herhaal, setHerhaal] = useState("");
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState("");
+  const [klaar, setKlaar] = useState(false);
+
+  const opslaan = async (e: FormEvent) => {
+    e.preventDefault();
+    if (nieuw.length < MIN_WACHTWOORD) return setFout(`Kies een wachtwoord van minstens ${MIN_WACHTWOORD} tekens.`);
+    if (nieuw !== herhaal) return setFout("De twee wachtwoorden zijn niet gelijk.");
+    setBezig(true);
+    setFout("");
+    const { error } = await supabase.auth.updateUser({ password: nieuw });
+    setBezig(false);
+    if (error) {
+      if (error.status === 429) return setFout("Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
+      return setFout("Opslaan lukte niet. Log opnieuw in met een inloglink en probeer het nog eens.");
+    }
+    setNieuw("");
+    setHerhaal("");
+    setKlaar(true);
+    setOpen(false);
+  };
+
+  if (!open) {
+    return (
+      <div className={`${kaart} flex flex-col gap-3`}>
+        <h2 className="kop-h2">Wachtwoord</h2>
+        {klaar && <p role="status" className="m-0 font-semibold text-aubergine">Je wachtwoord is opgeslagen. Voortaan kun je daarmee inloggen.</p>}
+        <button type="button" onClick={() => { setOpen(true); setKlaar(false); }} className={`${knopSecundair} self-start`}>
+          Wachtwoord instellen of wijzigen
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={opslaan} noValidate className={`${kaart} flex flex-col gap-4`}>
+      <h2 className="kop-h2">Wachtwoord instellen</h2>
+      <p className="m-0 text-gedempt">Minstens {MIN_WACHTWOORD} tekens. Een zin van een paar woorden werkt goed en is makkelijk te onthouden.</p>
+      <div className="flex flex-col gap-[0.35rem]">
+        <label htmlFor="nieuw-wachtwoord" className="font-bold">Nieuw wachtwoord</label>
+        <input id="nieuw-wachtwoord" type="password" autoComplete="new-password" value={nieuw} onChange={(e) => setNieuw(e.target.value)} className="invoer" />
+      </div>
+      <div className="flex flex-col gap-[0.35rem]">
+        <label htmlFor="herhaal-wachtwoord" className="font-bold">Herhaal wachtwoord</label>
+        <input id="herhaal-wachtwoord" type="password" autoComplete="new-password" value={herhaal} onChange={(e) => setHerhaal(e.target.value)} className="invoer" />
+      </div>
+      <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={bezig} className="knop-primair cursor-pointer border-0 disabled:opacity-70">
+          {bezig ? "Even geduld…" : "Opslaan"}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setFout(""); }} className={knopSecundair}>Annuleren</button>
+      </div>
     </form>
   );
 };
@@ -211,7 +317,23 @@ const Beheer = () => {
             <button type="button" onClick={uitloggen} className={`${knopSecundair} self-start`}>Uitloggen</button>
           </div>
         )}
-        {status === "beheerder" && <Overzicht onUitloggen={uitloggen} />}
+        {status === "beheerder" && (
+          <>
+            <div className={`${kaart} flex flex-col gap-3`}>
+              <h2 className="kop-h2">De site</h2>
+              <p className="m-0 text-gedempt">
+                {TEASER
+                  ? "Bezoekers zien nu alleen de teaser. Hier zie je de volledige site zoals hij straks live gaat."
+                  : "De volledige site staat live."}
+              </p>
+              <a href={TEASER ? "/beheer/voorbeeld" : "/"} className="knop-primair self-start no-underline">
+                {TEASER ? "Bekijk de site die live gaat" : "Bekijk de site"}
+              </a>
+            </div>
+            <Overzicht onUitloggen={uitloggen} />
+            <WachtwoordInstellen />
+          </>
+        )}
       </main>
     </div>
   );
