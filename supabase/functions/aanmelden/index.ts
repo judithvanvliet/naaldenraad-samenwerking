@@ -1,12 +1,14 @@
 // Edge Function "aanmelden": publieke nieuwsbriefinschrijving voor naaldenraad.nl.
-// Volgorde: CORS → methode/omvang → honeypot → validatie → Turnstile (server-side) → upsert op e-mail.
+// Volgorde: CORS → methode/omvang → honeypot → validatie → Turnstile (server-side) → upsert op e-mail
+// → bedankmail (alleen bij een nieuw adres, en alleen als Brevo is ingesteld).
 // Geen IP-adressen opslaan of doorsturen. Nooit loggen met persoonsgegevens.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { leesMailConfig, stuurBedankmail } from "./bedankmail.ts";
 
 // Versie van de toestemmingstekst bij het vinkje:
 // "Ik wil de nieuwsbrief van Naald&Raad ontvangen. Afmelden kan altijd. Lees de privacyverklaring."
 // Verhoog deze waarde als de tekst of de privacyverklaring inhoudelijk verandert.
-const TOESTEMMING_VERSIE = "2026-11-11-v1";
+const TOESTEMMING_VERSIE = "2026-11-13-v2"; // v2: Brevo (bevestigingsmail) en webbeheerder in de privacyverklaring
 
 const TOEGESTANE_INTERESSES = ["De basis", "Eigen project", "Upcycling", "Kids Studio"];
 const VASTE_ORIGINS = new Set(["https://naaldenraad.nl", "https://www.naaldenraad.nl"]);
@@ -134,6 +136,14 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Bestond het adres al? Dan geen nieuwe bedankmail (voorkomt dat iemand een ander adres kan bestoken).
+  const bestaand = await supabase.from("aanmeldingen").select("id").eq("email", email).maybeSingle();
+  if (bestaand.error) {
+    console.error("aanmelden: opzoeken mislukt", bestaand.error.code ?? "onbekend");
+    return antwoord(500, { ok: false, fout: MELDING.algemeen }, origin);
+  }
+  const isNieuw = bestaand.data === null;
+
   const { error } = await supabase.from("aanmeldingen").upsert(
     {
       voornaam,
@@ -148,6 +158,12 @@ Deno.serve(async (req) => {
     // Alleen de foutcode loggen, geen invoer.
     console.error("aanmelden: opslaan mislukt", error.code ?? "onbekend");
     return antwoord(500, { ok: false, fout: MELDING.algemeen }, origin);
+  }
+
+  // Bedankmail. Mislukt die, dan blijft de inschrijving gewoon staan.
+  const mailCfg = leesMailConfig((k) => Deno.env.get(k));
+  if (isNieuw && mailCfg) {
+    await stuurBedankmail(mailCfg, { email, voornaam });
   }
 
   return antwoord(200, { ok: true }, origin);
