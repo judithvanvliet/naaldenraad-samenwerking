@@ -28,7 +28,7 @@ const Privacy = () => {
         </p>
 
         <h1 className="m-0 font-kop text-4xl font-medium text-magenta">Privacyverklaring</h1>
-        <p className="m-0 text-gedempt">Versie: 13 november 2026</p>
+        <p className="m-0 text-gedempt">Versie: 14 november 2026</p>
 
         <p className="m-0">
           {BEDRIJF.naam} is de naaipraktijk van {BEDRIJF.eigenaar} in Noordwijk. In deze verklaring lees je welke gegevens ik
@@ -54,7 +54,10 @@ const Privacy = () => {
           <li>de lessen waarin je interesse hebt (als je die aanvinkt);</li>
           <li>het moment van aanmelden en welke versie van de toestemmingstekst je hebt gezien.</li>
         </ul>
-        <p className="m-0">Ik sla geen IP-adres op en gebruik geen trackingcookies of advertentiecookies.</p>
+        <p className="m-0">
+          Bij je aanmelding bewaar ik geen IP-adres. Ik gebruik geen trackingcookies of advertentiecookies, en in mijn
+          mails zit geen code die bijhoudt of je ze opent of erop klikt.
+        </p>
 
         <h2 className={h2}>Waarvoor?</h2>
         <p className="m-0">
@@ -80,8 +83,8 @@ const Privacy = () => {
             <strong>Supabase</strong> – database waarin de aanmeldingen staan, opgeslagen in de Europese Unie (Ierland).
           </li>
           <li>
-            <strong>Brevo</strong> – verstuurt de bevestigingsmail na je aanmelding. Brevo is een Frans bedrijf en verwerkt
-            je voornaam en e-mailadres in de Europese Unie.
+            <strong>Brevo</strong> – verstuurt de bevestigingsmail na je aanmelding. Brevo is een Frans bedrijf en slaat je
+            voornaam en e-mailadres op in de Europese Unie.
           </li>
           <li>
             <strong>Jons TankeSmed</strong> – bouwt en beheert deze website en kan daarvoor de aanmeldingen inzien.
@@ -96,7 +99,8 @@ const Privacy = () => {
           </li>
         </ul>
         <p className="m-0">
-          Netlify en Cloudflare zijn Amerikaanse bedrijven. Doorgifte buiten de EU gebeurt op basis van de
+          Supabase, Netlify en Cloudflare zijn Amerikaanse bedrijven, en ook Brevo kan voor onderdelen van zijn dienst
+          partijen buiten de EU inschakelen. Als gegevens daardoor buiten de EU terechtkomen, gebeurt dat op basis van de
           EU-standaardcontractbepalingen en/of het EU-VS Data Privacy Framework.
         </p>
 
