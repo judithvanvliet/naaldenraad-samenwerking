@@ -5,6 +5,7 @@ import Lessen from "@/components/Lessen";
 import Aanmelden from "@/components/Aanmelden";
 import OverJudith from "@/components/OverJudith";
 import Footer from "@/components/Footer";
+import { Naad, Zijnaad } from "@/components/Stiklijn";
 
 const Index = () => (
   <>
@@ -13,10 +14,13 @@ const Index = () => (
       Naar de inhoud
     </a>
     <Kopbalk />
-    <main id="inhoud">
+    <main id="inhoud" className="relative">
+      <Zijnaad />
       <Hero />
+      <Naad />
       <Lessen />
       <Aanmelden />
+      <Naad />
       <OverJudith />
     </main>
     <Footer />
