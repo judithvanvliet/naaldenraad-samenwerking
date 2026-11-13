@@ -1,0 +1,47 @@
+name: Uptime naaldenraad.nl
+
+# Controleert elk half uur of de site, de inschrijffunctie en de database bereikbaar zijn.
+# Faalt een stap, dan stuurt GitHub een mail naar wie deze workflow het laatst wijzigde.
+# Let op: GitHub zet geplande workflows uit na 60 dagen zonder repo-activiteit (zie README).
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site geeft 200 met de juiste paginatitel
+        run: |
+          set -euo pipefail
+          html=$(curl -fsS --max-time 30 https://naaldenraad.nl/)
+          echo "$html" | grep -q "Naald&amp;Raad" || { echo "Paginatitel ontbreekt." >&2; exit 1; }
+          echo "Site bereikbaar."
+      - name: Inschrijffunctie antwoordt op CORS-preflight
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 -X OPTIONS \
+            "https://fprvnkfniglemacptxtw.supabase.co/functions/v1/aanmelden" \
+            -H "Origin: https://naaldenraad.nl" -H "Access-Control-Request-Method: POST")
+          [ "$code" = "204" ] || { echo "Functie gaf ${code} in plaats van 204." >&2; exit 1; }
+          echo "Functie bereikbaar."
+      - name: Database antwoordt op ping
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_ANON_KEY}" ]; then
+            echo "Repo-secrets ontbreken; databasecontrole overgeslagen." >&2
+            exit 1
+          fi
+          antwoord=$(curl -fsS --max-time 30 -X POST "${SUPABASE_URL}/rest/v1/rpc/ping" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" -H "Content-Type: application/json" -d '{}')
+          [ "${antwoord}" = "true" ] || { echo "Onverwacht antwoord van ping." >&2; exit 1; }
+          echo "Database bereikbaar."
