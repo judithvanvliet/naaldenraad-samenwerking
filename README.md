@@ -91,6 +91,17 @@ Cloudflare-dashboard (account Judith) → Turnstile → *Add widget*:
 - Site key → Netlify-variabele `VITE_TURNSTILE_SITE_KEY`.
 - Secret key → alleen via `supabase secrets set TURNSTILE_SECRET_KEY=…`.
 
+## Teaserstand (tijdelijk, tot de livegang)
+
+Productie (`naaldenraad.nl`) toont tijdelijk één teaserpagina zonder formulier: logo, korte tekst en een
+Instagram-link. Er worden dan geen persoonsgegevens verzameld. Alleen `/beheer` blijft bereikbaar, zodat Judith kan
+inloggen. Alle andere paden tonen de teaser.
+
+- Aan/uit via `VITE_TEASER` in `netlify.toml` onder `[context.production.environment]`. Deploy previews en branch
+  deploys bouwen de volledige site.
+- Lokaal bekijken: `VITE_TEASER=true npm run build && npx vite preview`.
+- **Bij de livegang:** haal het blok `[context.production.environment]` uit `netlify.toml` weg en deploy opnieuw.
+
 ## Deploy naar Netlify
 
 Netlify (account Judith) → *Add new site → Import from Git* → GitHub-repo kiezen.
@@ -192,11 +203,12 @@ de doorverwijzing van `www` naar het hoofddomein.
 - [ ] Security Advisor draaien en meldingen oplossen of motiveren.
 - [ ] Turnstile-widget met hostnames; site key in Netlify.
 - [x] Netlify-site koppelen, env-variabelen zetten, deploy controleren.
-- [ ] Netlify-project op *Make public* zetten bij livegang.
+- [ ] Netlify-project op *Make public* zetten (teaserstand mag al openbaar; de volledige site pas na de livegang-poort).
+- [ ] Bij livegang: teaserstand uitzetten (`VITE_TEASER` uit `netlify.toml`).
 - [ ] Mailpakket of doorsturen voor info@naaldenraad.nl (er is nu geen mail); bij mailbox SMTP-host noteren.
 - [ ] Custom SMTP in Supabase uitzetten tot er een werkende mailbox is.
 - [ ] Custom SMTP in Supabase en Nederlandse magic-link-mail.
-- [ ] DNS bij Mijndomein (Judith, instructie 12-11 verstuurd); https op `naaldenraad.nl` en `www`.
+- [x] DNS bij Mijndomein omgezet door Judith (13-11-2026). Gecontroleerd: A 75.2.60.5, www via CNAME, geen AAAA; Let's Encrypt-certificaat voor `naaldenraad.nl` en `www`; http en www sturen door naar https://naaldenraad.nl.
 - [ ] GitHub-secrets voor de ping-Action; workflow handmatig één keer draaien.
 - [ ] Uptime-monitor A en B aanmaken.
 - [ ] Testaanmelding op productie, Judith ziet die in `/beheer`, CSV, verwijderen.

@@ -200,7 +200,7 @@ const Beheer = () => {
       <main className="mx-auto flex max-w-[760px] flex-col gap-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="m-0 font-kop text-3xl font-medium text-magenta">Naald&amp;Raad · beheer</h1>
-          <Link to="/" className="inline-flex min-h-[44px] items-center font-semibold">Naar de site</Link>
+          <Link to="/" reloadDocument className="inline-flex min-h-[44px] items-center font-semibold">Naar de site</Link>
         </div>
         {status === "laden" && <p className="m-0">Laden…</p>}
         {status === "uit" && <Inlogscherm />}
