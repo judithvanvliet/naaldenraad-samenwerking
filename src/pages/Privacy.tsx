@@ -22,11 +22,6 @@ const Privacy = () => {
       <main className="mx-auto flex max-w-[720px] flex-col gap-3">
         <Link to="/" className="inline-flex min-h-[44px] items-center self-start font-semibold">← Terug naar de site</Link>
 
-        {/* CONCEPT: Judith keurt deze tekst goed vóór livegang (opdracht §8). Verwijder daarna dit blok. */}
-        <p role="note" className="m-0 rounded-xl border-2 border-magenta bg-white p-4 font-bold text-magenta">
-          CONCEPT – deze privacyverklaring is nog niet definitief.
-        </p>
-
         <h1 className="m-0 font-kop text-4xl font-medium text-magenta">Privacyverklaring</h1>
         <p className="m-0 text-gedempt">Versie: 14 november 2026</p>
 

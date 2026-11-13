@@ -5,11 +5,6 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# Tijdelijk tot de livegang: productie (naaldenraad.nl) toont alleen de teaserpagina.
-# Deploy previews en branch deploys bouwen de volledige site. Haal dit blok weg bij de livegang.
-[context.production.environment]
-  VITE_TEASER = "true"
-
 # SPA: /beheer, /privacy en onbekende paden laden de app (React Router regelt de rest).
 [[redirects]]
   from = "/*"
