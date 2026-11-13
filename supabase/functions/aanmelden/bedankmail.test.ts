@@ -20,7 +20,8 @@ Deno.test("config met standaardwaarden", () => {
 
 Deno.test("voornaam wordt ge-escaped in HTML", () => {
   const { html, tekst } = bedankmailInhoud('<img src=x onerror="a">');
-  if (html.includes("<img")) throw new Error("HTML-injectie mogelijk");
+  if (html.includes("<img src=x")) throw new Error("HTML-injectie mogelijk");
+  if (!html.includes("&lt;img src=x")) throw new Error("naam hoort ge-escaped in de HTML te staan");
   if (!tekst.startsWith("Hoi <img")) throw new Error("tekstversie hoort de naam letterlijk te bevatten");
 });
 
@@ -40,7 +41,9 @@ Deno.test("stuurt juiste verzoek naar Brevo", async () => {
   gelijk(body.sender, { name: "Naald&Raad", email: "info@naaldenraad.nl" }, "afzender");
   gelijk(body.to, [{ email: "a@example.com", name: "Anna" }], "ontvanger");
   gelijk(body.replyTo, { email: "judith@example.com", name: "Naald&Raad" }, "antwoord aan");
-  gelijk(body.subject, "Je staat op de lijst bij Naald&Raad", "onderwerp");
+  gelijk(body.subject, "Welkom bij de nieuwsbrief van Naald&Raad", "onderwerp");
+  if (!body.htmlContent.includes("https://naaldenraad.nl/mail/logo-naaldenraad.png")) throw new Error("logo ontbreekt");
+  if (!body.textContent.includes("Beantwoord deze mail")) throw new Error("afmeldtekst ontbreekt");
 });
 
 Deno.test("fout van Brevo of netwerk: false, geen exceptie, geen persoonsgegevens in log", async () => {
