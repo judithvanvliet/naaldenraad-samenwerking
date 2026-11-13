@@ -13,3 +13,6 @@ supabase/functions/.env
 .vscode/*
 .idea
 .claude/
+
+# Local Netlify folder
+.netlify

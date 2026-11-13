@@ -91,6 +91,18 @@ Cloudflare-dashboard (account Judith) → Turnstile → *Add widget*:
 - Site key → Netlify-variabele `VITE_TURNSTILE_SITE_KEY`.
 - Secret key → alleen via `supabase secrets set TURNSTILE_SECRET_KEY=…`.
 
+## Deployen: via de Netlify CLI (niet automatisch na een push)
+
+Het gratis Netlify-plan bouwt bij een privé-repo alleen commits van één Git-account (Judith). Commits van
+`JonsTankesmed` worden geblokkeerd ("Unrecognized Git contributor"). Deploy daarom handmatig, na akkoord:
+
+```bash
+npx netlify-cli deploy --build --prod --message "<omschrijving>"
+```
+
+De CLI is ingelogd op Judiths Netlify-account en gekoppeld aan project `naaldenraad` (map `.netlify`, staat in
+`.gitignore`). De build gebruikt de env-variabelen uit Netlify en de context `production` uit `netlify.toml`.
+
 ## Teaserstand (tijdelijk, tot de livegang)
 
 Productie (`naaldenraad.nl`) toont tijdelijk één teaserpagina zonder formulier: logo, korte tekst en een
