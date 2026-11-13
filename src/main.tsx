@@ -9,18 +9,19 @@ const root = createRoot(document.getElementById("root")!);
 
 if (import.meta.env.VITE_TEASER === "true") {
   const pad = window.location.pathname.replace(/\/+$/, "");
-  const pagina = pad === "/beheer"
-    ? import("./pages/Beheer")
-    : pad === "/beheer/voorbeeld"
-      ? import("./pages/Voorbeeld")
-      : import("./pages/Teaser");
-  pagina.then(({ default: Pagina }) =>
-    root.render(
-      <BrowserRouter>
-        <Pagina />
-      </BrowserRouter>,
-    ),
-  );
+  if (pad === "/beheer/voorbeeld") {
+    // Voorbeeld heeft een eigen (geheugen)router; niet in een BrowserRouter zetten.
+    import("./pages/Voorbeeld").then(({ default: Voorbeeld }) => root.render(<Voorbeeld />));
+  } else {
+    const pagina = pad === "/beheer" ? import("./pages/Beheer") : import("./pages/Teaser");
+    pagina.then(({ default: Pagina }) =>
+      root.render(
+        <BrowserRouter>
+          <Pagina />
+        </BrowserRouter>,
+      ),
+    );
+  }
 } else {
   import("./App.tsx").then(({ default: App }) => root.render(<App />));
 }
