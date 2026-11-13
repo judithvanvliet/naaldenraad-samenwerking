@@ -9,7 +9,7 @@ export const BEDRIJF = {
   naam: "Naald&Raad",
   eigenaar: "Judith van Vliet",
   vestigingsadres: "[ADRES]",
-  kvk: "[KVK]",
+  kvk: "57328145",
   email: "info@naaldenraad.nl",
   instagramUrl: "https://www.instagram.com/naald.en.raad/",
   instagramNaam: "@naald.en.raad",

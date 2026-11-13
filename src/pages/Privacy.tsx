@@ -8,7 +8,10 @@ const Privacy = () => {
   useEffect(() => {
     const oud = document.title;
     document.title = "Privacyverklaring – Naald&Raad";
-    window.scrollTo(0, 0);
+    // Bij een link naar #gegevens (footer) direct naar dat kopje, anders bovenaan beginnen.
+    const doel = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (doel) doel.scrollIntoView();
+    else window.scrollTo(0, 0);
     return () => {
       document.title = oud;
     };
@@ -25,14 +28,14 @@ const Privacy = () => {
         </p>
 
         <h1 className="m-0 font-kop text-4xl font-medium text-magenta">Privacyverklaring</h1>
-        <p className="m-0 text-gedempt">Versie: 11 november 2026</p>
+        <p className="m-0 text-gedempt">Versie: 13 november 2026</p>
 
         <p className="m-0">
           {BEDRIJF.naam} is de naaipraktijk van {BEDRIJF.eigenaar} in Noordwijk. In deze verklaring lees je welke gegevens ik
           verzamel via deze website, waarom, en wat jouw rechten zijn.
         </p>
 
-        <h2 className={h2}>Wie is verantwoordelijk?</h2>
+        <h2 id="gegevens" className={`${h2} scroll-mt-4`}>Wie is verantwoordelijk?</h2>
         <p className="m-0">
           {BEDRIJF.naam}, {BEDRIJF.eigenaar}
           <br />
@@ -74,7 +77,14 @@ const Privacy = () => {
         <h2 className={h2}>Wie verwerkt de gegevens voor mij?</h2>
         <ul className="m-0 pl-6">
           <li>
-            <strong>Supabase</strong> – database waarin de aanmeldingen staan, opgeslagen in de Europese Unie (Frankfurt).
+            <strong>Supabase</strong> – database waarin de aanmeldingen staan, opgeslagen in de Europese Unie (Ierland).
+          </li>
+          <li>
+            <strong>Brevo</strong> – verstuurt de bevestigingsmail na je aanmelding. Brevo is een Frans bedrijf en verwerkt
+            je voornaam en e-mailadres in de Europese Unie.
+          </li>
+          <li>
+            <strong>Jons TankeSmed</strong> – bouwt en beheert deze website en kan daarvoor de aanmeldingen inzien.
           </li>
           <li>
             <strong>Netlify</strong> – hosting van deze website. Netlify verwerkt technische gegevens (zoals je IP-adres) om de
@@ -92,7 +102,7 @@ const Privacy = () => {
 
         <h2 className={h2}>Beveiliging</h2>
         <p className="m-0">
-          De gegevens staan in een beveiligde database. Alleen ik kan ze inzien, na inloggen met een persoonlijke inloglink.
+          De gegevens staan in een beveiligde database. Alleen ik en mijn webbeheerder (Jons TankeSmed) kunnen ze inzien, na inloggen met een persoonlijke inloglink.
         </p>
 
         <h2 className={h2}>Jouw rechten</h2>
