@@ -5,11 +5,27 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# SPA: /beheer, /privacy en onbekende paden laden de app (React Router regelt de rest).
+# SPA: bekende routes laden de app met 200; al het andere laadt de app met een echte 404-status
+# (React Router toont dan "Deze pagina bestaat niet"). Bestaande bestanden (assets, robots, sitemap) gaan altijd voor.
+[[redirects]]
+  from = "/privacy"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/beheer"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/beheer/*"
+  to = "/index.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
-  status = 200
+  status = 404
 
 [[headers]]
   for = "/*"
