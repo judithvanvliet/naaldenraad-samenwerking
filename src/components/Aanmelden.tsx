@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import Turnstile, { type TurnstileHandle } from "./Turnstile";
 import { AANMELD_URL, SUPABASE_ANON_KEY, TURNSTILE_SITE_KEY } from "@/lib/config";
-import { INTERESSES, type Interesse } from "@/lib/inhoud";
+import { useLesblokken } from "@/lib/lesblokken";
 import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,7 +11,9 @@ const ALGEMENE_FOUT = "Het aanmelden lukte nu niet. Probeer het over een paar mi
 const Aanmelden = () => {
   const [naam, setNaam] = useState("");
   const [email, setEmail] = useState("");
-  const [gekozen, setGekozen] = useState<Interesse[]>([]);
+  const [gekozen, setGekozen] = useState<string[]>([]);
+  const lessen = useLesblokken();
+  const keuzes = lessen.status === "ok" ? lessen.blokken.map((b) => b.titel) : [];
   const [akkoord, setAkkoord] = useState(false);
   const [honing, setHoning] = useState("");
   const [token, setToken] = useState<string | null>(null);
@@ -20,7 +22,7 @@ const Aanmelden = () => {
   const [klaarNaam, setKlaarNaam] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
-  const wissel = (i: Interesse) => {
+  const wissel = (i: string) => {
     setGekozen((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
     setFout("");
   };
@@ -45,7 +47,7 @@ const Aanmelden = () => {
         body: JSON.stringify({
           voornaam,
           email: adres,
-          interesses: gekozen,
+          interesses: gekozen.filter((i) => keuzes.includes(i)),
           toestemming: akkoord,
           website: honing, // honeypot
           token,
@@ -134,12 +136,13 @@ const Aanmelden = () => {
               <input id="nr-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honing} onChange={(e) => setHoning(e.target.value)} />
             </div>
 
+            {keuzes.length > 0 && (
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
               <legend className="mb-2 p-0 font-bold">
                 Waar heb je interesse in? <span className="font-normal text-gedempt">(mag meer dan één)</span>
               </legend>
               <div className="flex flex-wrap gap-2">
-                {INTERESSES.map((i) => {
+                {keuzes.map((i) => {
                   const aan = gekozen.includes(i);
                   return (
                     <button
@@ -158,6 +161,7 @@ const Aanmelden = () => {
                 })}
               </div>
             </fieldset>
+            )}
 
             <div className="flex items-start gap-3 text-[0.9375rem]">
               <input

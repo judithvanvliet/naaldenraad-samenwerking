@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadTekst, naarCsv } from "@/lib/csv";
 import { useNoindex } from "@/lib/noindex";
+import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 
 type Aanmelding = {
   id: string;
@@ -330,6 +331,7 @@ const Beheer = () => {
                 {TEASER ? "Bekijk de site die live gaat" : "Bekijk de site"}
               </a>
             </div>
+            <LesblokkenBeheer />
             <Overzicht onUitloggen={uitloggen} />
             <WachtwoordInstellen />
           </>

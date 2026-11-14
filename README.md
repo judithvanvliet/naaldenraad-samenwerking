@@ -25,7 +25,7 @@ npx supabase status -o env  # toont lokale URL en anon-key
 Maak `.env.local` (staat in `.gitignore`) op basis van `.env.example`:
 
 ```
-VITE_SUPABASE_URL=http://127.0.0.1:55321
+VITE_SUPABASE_URL=http://127.0.0.1:64321
 VITE_SUPABASE_ANON_KEY=<ANON_KEY uit supabase status>
 VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA   # Cloudflare-testsleutel: altijd geslaagd
 ```
@@ -43,7 +43,7 @@ npx supabase functions serve --env-file supabase/functions/.env
 npm run dev                 # http://localhost:8080
 ```
 
-Inloglinks voor `/beheer` komen lokaal binnen in Mailpit: http://127.0.0.1:55324.
+Inloglinks voor `/beheer` komen lokaal binnen in Mailpit: http://127.0.0.1:64324.
 De lokale testbeheerder is `test-beheerder@example.test` (`supabase/seed.sql`). Maak die gebruiker aan via
 de Auth-admin-API of Studio; signups staan uit.
 

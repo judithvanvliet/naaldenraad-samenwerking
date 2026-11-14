@@ -28,5 +28,3 @@ export const FOTOS: Record<"les" | "werk" | "judith", { src: string | null; alt:
   judith: { src: fotoJudith, alt: "Judith van Vliet", placeholder: "[FOTO Judith]" },
 };
 
-export const INTERESSES = ["De basis", "Eigen project", "Upcycling", "Kids Studio"] as const;
-export type Interesse = (typeof INTERESSES)[number];

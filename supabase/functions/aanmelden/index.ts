@@ -1,16 +1,17 @@
 // Edge Function "aanmelden": publieke nieuwsbriefinschrijving voor naaldenraad.nl.
-// Volgorde: CORS → methode/omvang → honeypot → validatie → Turnstile (server-side) → upsert op e-mail
+// Volgorde: CORS → methode/omvang → honeypot → validatie → Turnstile (server-side) → interesses toetsen aan de
+// zichtbare lesblokken → upsert op e-mail
 // → bedankmail (alleen bij een nieuw adres, en alleen als Brevo is ingesteld).
 // Geen IP-adressen opslaan of doorsturen. Nooit loggen met persoonsgegevens.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { leesMailConfig, stuurBedankmail } from "./bedankmail.ts";
+import { leesInteresses, toetsInteresses } from "./interesses.ts";
 
 // Versie van de toestemmingstekst bij het vinkje:
 // "Ik wil de nieuwsbrief van Naald&Raad ontvangen. Afmelden kan altijd. Lees de privacyverklaring."
 // Verhoog deze waarde als de tekst of de privacyverklaring inhoudelijk verandert.
 const TOESTEMMING_VERSIE = "2026-11-14-v4"; // v4: anonieme opentelling door Brevo; v3: Supabase-doorgifte, IP-zin
 
-const TOEGESTANE_INTERESSES = ["De basis", "Eigen project", "Upcycling", "Kids Studio"];
 const VASTE_ORIGINS = new Set(["https://naaldenraad.nl", "https://www.naaldenraad.nl"]);
 const LOCALHOST_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -100,7 +101,7 @@ Deno.serve(async (req) => {
   const voornaam = typeof b.voornaam === "string" ? b.voornaam.trim() : "";
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
   const token = typeof b.token === "string" ? b.token : "";
-  const interessesRuw = Array.isArray(b.interesses) ? b.interesses : null;
+  const gekozen = leesInteresses(b.interesses);
 
   const geldig =
     voornaam.length >= 1 &&
@@ -109,16 +110,13 @@ Deno.serve(async (req) => {
     email.length <= 254 &&
     EMAIL_RE.test(email) &&
     b.toestemming === true &&
-    interessesRuw !== null &&
-    interessesRuw.length <= TOEGESTANE_INTERESSES.length &&
-    interessesRuw.every((i) => typeof i === "string" && TOEGESTANE_INTERESSES.includes(i)) &&
+    gekozen !== null &&
     token.length > 0 &&
     token.length <= 2048;
 
   if (!geldig) {
     return antwoord(400, { ok: false, fout: MELDING.invoer }, origin);
   }
-  const interesses = [...new Set(interessesRuw as string[])];
 
   // Turnstile server-side.
   const geheim = Deno.env.get("TURNSTILE_SECRET_KEY");
@@ -136,6 +134,15 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Interesses: alleen titels van blokken die nu op de site staan. Lukt ophalen niet, dan zonder interesses verder.
+  const blokken = await supabase.from("lesblokken").select("titel").eq("zichtbaar", true);
+  if (blokken.error) console.error("aanmelden: lesblokken ophalen mislukt", blokken.error.code ?? "onbekend");
+  const toetsing = toetsInteresses(gekozen as string[], blokken.error ? null : blokken.data.map((r) => r.titel));
+  if (!toetsing.ok) {
+    return antwoord(400, { ok: false, fout: MELDING.invoer }, origin);
+  }
+  const interesses = toetsing.interesses;
+
   // Bestond het adres al? Dan geen nieuwe bedankmail (voorkomt dat iemand een ander adres kan bestoken).
   const bestaand = await supabase.from("aanmeldingen").select("id").eq("email", email).maybeSingle();
   if (bestaand.error) {
