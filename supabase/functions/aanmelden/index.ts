@@ -8,7 +8,7 @@ import { leesMailConfig, stuurBedankmail } from "./bedankmail.ts";
 // Versie van de toestemmingstekst bij het vinkje:
 // "Ik wil de nieuwsbrief van Naald&Raad ontvangen. Afmelden kan altijd. Lees de privacyverklaring."
 // Verhoog deze waarde als de tekst of de privacyverklaring inhoudelijk verandert.
-const TOESTEMMING_VERSIE = "2026-11-14-v3"; // v3: Supabase-doorgifte, geen mailtracking, IP-zin genuanceerd
+const TOESTEMMING_VERSIE = "2026-11-14-v4"; // v4: anonieme opentelling door Brevo; v3: Supabase-doorgifte, IP-zin
 
 const TOEGESTANE_INTERESSES = ["De basis", "Eigen project", "Upcycling", "Kids Studio"];
 const VASTE_ORIGINS = new Set(["https://naaldenraad.nl", "https://www.naaldenraad.nl"]);

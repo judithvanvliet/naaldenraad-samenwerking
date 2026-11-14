@@ -55,8 +55,9 @@ const Privacy = () => {
           <li>het moment van aanmelden en welke versie van de toestemmingstekst je hebt gezien.</li>
         </ul>
         <p className="m-0">
-          Bij je aanmelding bewaar ik geen IP-adres. Ik gebruik geen trackingcookies of advertentiecookies, en in mijn
-          mails zit geen code die bijhoudt of je ze opent of erop klikt.
+          Bij je aanmelding bewaar ik geen IP-adres. Op de website gebruik ik geen trackingcookies of advertentiecookies.
+          In de bevestigingsmail telt Brevo anoniem hoe vaak mails worden geopend; dat wordt niet aan jou of je
+          e-mailadres gekoppeld.
         </p>
 
         <h2 className={h2}>Waarvoor?</h2>

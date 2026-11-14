@@ -44,6 +44,7 @@ Deno.test("stuurt juiste verzoek naar Brevo", async () => {
   gelijk(body.subject, "Welkom bij de nieuwsbrief van Naald&Raad", "onderwerp");
   if (!body.htmlContent.includes("https://naaldenraad.nl/mail/logo-naaldenraad.png")) throw new Error("logo ontbreekt");
   if (!body.textContent.includes("Beantwoord deze mail")) throw new Error("afmeldtekst ontbreekt");
+  if (body.htmlContent.includes("<a ")) throw new Error("geen klikbare links: Brevo herschrijft die voor tracking");
 });
 
 Deno.test("fout van Brevo of netwerk: false, geen exceptie, geen persoonsgegevens in log", async () => {

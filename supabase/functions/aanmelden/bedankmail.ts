@@ -42,7 +42,7 @@ const AFMELDEN =
   "Je krijgt deze mail omdat je je hebt ingeschreven op naaldenraad.nl. Wil je de nieuwsbrief toch niet meer ontvangen? Beantwoord deze mail, dan haal ik je van de lijst.";
 const SITE = "https://naaldenraad.nl";
 const LOGO = `${SITE}/mail/logo-naaldenraad.png`;
-const INSTAGRAM = "https://www.instagram.com/naald.en.raad/";
+// Bewust geen klikbare links: Brevo herschrijft links in transactionele mail voor kliktracking (14-11).
 
 // Kleuren uit de huisstijl
 const AUBERGINE = "#4C3845";
@@ -64,7 +64,7 @@ export function bedankmailInhoud(voornaam: string): { onderwerp: string; html: s
     "Judith",
     "Naald&Raad",
     "",
-    `${SITE} · Instagram @naald.en.raad`,
+    "naaldenraad.nl · Instagram @naald.en.raad",
     "",
     AFMELDEN,
   ].join("\n");
@@ -86,7 +86,7 @@ ${ALINEAS.map((a) => `<p ${p}>${escapeHtml(a)}</p>`).join("\n")}
 </td></tr>
 <tr><td style="padding:0 32px;"><div style="${steek}font-size:0;line-height:0;">&nbsp;</div></td></tr>
 <tr><td align="center" style="padding:16px 32px 28px 32px;font-family:${TEKST};font-size:13px;line-height:20px;color:${GEDEMPT};">
-<a href="${SITE}" style="color:${MAGENTA};text-decoration:underline;">naaldenraad.nl</a> &nbsp;·&nbsp; <a href="${INSTAGRAM}" style="color:${MAGENTA};text-decoration:underline;">Instagram @naald.en.raad</a><br><br>
+<span style="color:${MAGENTA};">naaldenraad.nl</span> &nbsp;·&nbsp; <span style="color:${MAGENTA};">Instagram @naald.en.raad</span><br><br>
 ${escapeHtml(AFMELDEN)}
 </td></tr>
 </table>
