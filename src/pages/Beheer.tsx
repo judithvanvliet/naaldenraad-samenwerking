@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { downloadTekst, naarCsv } from "@/lib/csv";
 import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
+import FotosBeheer from "@/components/beheer/FotosBeheer";
 
 type Aanmelding = {
   id: string;
@@ -16,7 +17,6 @@ type Aanmelding = {
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
 
-const TEASER = import.meta.env.VITE_TEASER === "true";
 const ALGEMENE_FOUT ="Er ging iets mis. Probeer het later opnieuw.";
 const datum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
@@ -320,18 +320,8 @@ const Beheer = () => {
         )}
         {status === "beheerder" && (
           <>
-            <div className={`${kaart} flex flex-col gap-3`}>
-              <h2 className="kop-h2">De site</h2>
-              <p className="m-0 text-gedempt">
-                {TEASER
-                  ? "Bezoekers zien nu alleen de teaser. Hier zie je de volledige site zoals hij straks live gaat."
-                  : "De volledige site staat live."}
-              </p>
-              <a href={TEASER ? "/beheer/voorbeeld" : "/"} className="knop-primair self-start no-underline">
-                {TEASER ? "Bekijk de site die live gaat" : "Bekijk de site"}
-              </a>
-            </div>
             <LesblokkenBeheer />
+            <FotosBeheer />
             <Overzicht onUitloggen={uitloggen} />
             <WachtwoordInstellen />
           </>

@@ -1,5 +1,4 @@
-import Fotovlak from "./Fotovlak";
-import { FOTOS } from "@/lib/inhoud";
+import Fotostrook from "./Fotostrook";
 import { fotoUrl, useLesblokken, type Lesblok } from "@/lib/lesblokken";
 import { cn } from "@/lib/utils";
 
@@ -68,10 +67,7 @@ const Lessen = () => {
           </p>
         )}
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
-          <Fotovlak {...FOTOS.les} className="aspect-[3/2]" />
-          <Fotovlak {...FOTOS.werk} className="aspect-[3/2]" />
-        </div>
+        <Fotostrook />
       </div>
     </section>
   );

@@ -1,5 +1,3 @@
-import fotoLes from "@/assets/foto-les.webp";
-import fotoWerk from "@/assets/foto-werk.webp";
 import fotoJudith from "@/assets/foto-judith.webp";
 
 // Centrale plek voor gegevens die nog van Judith moeten komen.
@@ -16,15 +14,10 @@ export const BEDRIJF = {
   websiteJudith: "https://judithvanvliet.nl",
 };
 
-// Foto's: zet hier een import zodra Judith ze aanlevert (bijv. import fotoLes from "@/assets/foto-les.webp").
+// Foto van Judith: zet hier een andere import als die verandert.
 // Zolang de waarde null is, toont de site een neutraal vlak in huisstijl.
-export const FOTOS: Record<"les" | "werk" | "judith", { src: string | null; alt: string; placeholder: string }> = {
-  les: { src: fotoLes, alt: "Blauwe stof onder de naaivoet van een naaimachine", placeholder: "[FOTO les aan de naaitafel]" },
-  werk: {
-    src: fotoWerk,
-    alt: "Een klosje garen voor een stapel stoffen, met spelden, een tornmesje en een meetlint",
-    placeholder: "[FOTO detail van eigen werk]",
-  },
+// De fotostrook onder de lessen staat in de database (tabel sitefotos, beheer in /beheer).
+// foto-les.webp en foto-werk.webp in src/assets zijn alleen nog de bron voor scripts/startfotos.sh.
+export const FOTOS: Record<"judith", { src: string | null; alt: string; placeholder: string }> = {
   judith: { src: fotoJudith, alt: "Judith van Vliet", placeholder: "[FOTO Judith]" },
 };
-
