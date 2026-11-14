@@ -101,9 +101,13 @@ const Privacy = () => {
             <strong>Cloudflare Turnstile</strong> – controleert bij het aanmelden of je een mens bent en geen robot. Hiervoor
             verwerkt Cloudflare technische gegevens van je browser. Turnstile gebruikt geen advertentiecookies.
           </li>
+          <li>
+            <strong>ImprovMX</strong> – stuurt mail die je naar {BEDRIJF.email} stuurt door naar mijn mailbox. Daarbij
+            verwerkt ImprovMX je e-mailadres en je bericht.
+          </li>
         </ul>
         <p className="m-0">
-          Supabase, Netlify en Cloudflare zijn Amerikaanse bedrijven, en ook Brevo kan voor onderdelen van zijn dienst
+          Supabase, Netlify, Cloudflare en ImprovMX zijn Amerikaanse bedrijven, en ook Brevo kan voor onderdelen van zijn dienst
           partijen buiten de EU inschakelen. Als gegevens daardoor buiten de EU terechtkomen, gebeurt dat op basis van de
           EU-standaardcontractbepalingen en/of het EU-VS Data Privacy Framework.
         </p>
