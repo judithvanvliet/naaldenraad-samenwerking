@@ -17,7 +17,7 @@ const LESSEN = [
   {
     titel: "Kids Studio",
     tekst:
-      "Op woensdagmiddag leren creatieve kinderen vanaf 8 jaar naaien. In blokken van vier weken maken ze toegankelijke projecten, zoals een etui of een scrunchie.",
+      "Op woensdagmiddag leren creatieve kinderen vanaf 8 jaar naaien. We maken toegankelijke projecten, zoals een etui of een scrunchie.",
   },
 ];
 
