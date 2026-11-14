@@ -31,7 +31,7 @@ check "vreemde origin"           403 "$(post https://voorbeeld.invalid "$GELDIG"
 check "GET niet toegestaan"      405 "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 $FUNCTIE -H "Origin: $SITE")"
 check "kapotte JSON"             400 "$(post $SITE '{kapot')"
 check "foute invoer (geen vinkje)" 400 "$(post $SITE '{"voornaam":"A","email":"a@example.com","interesses":[],"toestemming":false,"token":"x"}')"
-check "onbekende interesse"      400 "$(post $SITE '{"voornaam":"A","email":"a@example.com","interesses":["Hack"],"toestemming":true,"token":"x"}')"
+check "interesse te lang"       400 "$(post $SITE '{"voornaam":"A","email":"a@example.com","interesses":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],"toestemming":true,"token":"x"}')"
 check "honeypot: doet alsof"     200 "$(post $SITE '{"website":"http://spam.example","voornaam":"Bot","email":"bot@example.com"}')"
 check "ongeldig Turnstile-token" 400 "$(post $SITE "$GELDIG")"
 
