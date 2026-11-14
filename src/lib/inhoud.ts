@@ -8,7 +8,7 @@ import fotoJudith from "@/assets/foto-judith.webp";
 export const BEDRIJF = {
   naam: "Naald&Raad",
   eigenaar: "Judith van Vliet",
-  vestigingsadres: "[ADRES]",
+  vestigingsadres: "Noordwijk",
   kvk: "57328145",
   email: "info@naaldenraad.nl",
   instagramUrl: "https://www.instagram.com/naald.en.raad/",

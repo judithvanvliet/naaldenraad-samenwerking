@@ -102,7 +102,7 @@ const Privacy = () => {
 
         <h2 className={h2}>Beveiliging</h2>
         <p className="m-0">
-          De gegevens staan in een beveiligde database. Alleen ik en mijn webbeheerder (Jons TankeSmed) kunnen ze inzien, na inloggen met een persoonlijke inloglink.
+          De gegevens staan in een beveiligde database. Alleen ik en mijn webbeheerder (Jons TankeSmed) kunnen ze inzien, na inloggen met een persoonlijk account.
         </p>
 
         <h2 className={h2}>Jouw rechten</h2>
