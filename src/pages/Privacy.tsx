@@ -68,6 +68,14 @@ const Privacy = () => {
           gegevens dan.
         </p>
 
+        <h2 className={h2}>Foto's op de website</h2>
+        <p className="m-0">
+          Op deze website kunnen foto's van de lessen staan. Een foto waarop iemand herkenbaar is, plaats ik alleen met
+          toestemming van die persoon. Bij kinderen jonger dan 16 jaar vraag ik toestemming aan een ouder of verzorger. Wil je
+          dat een foto van jou of je kind van de site verdwijnt? Mail dan naar{" "}
+          <a href={`mailto:${BEDRIJF.email}`}>{BEDRIJF.email}</a>. Ik haal de foto zo snel mogelijk weg en verwijder hem.
+        </p>
+
         <h2 className={h2}>Hoe lang?</h2>
         <p className="m-0">
           Tot je je afmeldt, en uiterlijk twee jaar na het laatste contact. Daarna verwijder ik je gegevens.
@@ -76,7 +84,7 @@ const Privacy = () => {
         <h2 className={h2}>Wie verwerkt de gegevens voor mij?</h2>
         <ul className="m-0 pl-6">
           <li>
-            <strong>Supabase</strong> – database waarin de aanmeldingen staan, opgeslagen in de Europese Unie (Ierland).
+            <strong>Supabase</strong> – database waarin de aanmeldingen en de foto's van de site staan, opgeslagen in de Europese Unie (Ierland).
           </li>
           <li>
             <strong>Brevo</strong> – verstuurt de bevestigingsmail na je aanmelding. Brevo is een Frans bedrijf en slaat je
