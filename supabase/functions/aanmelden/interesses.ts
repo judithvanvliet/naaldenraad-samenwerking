@@ -11,16 +11,15 @@ export function leesInteresses(ruw: unknown): string[] | null {
   return [...new Set(ruw as string[])];
 }
 
-export type Toetsing = { ok: true; interesses: string[] } | { ok: false };
-
 /**
  * Toetst de gekozen interesses tegen de titels van de zichtbare lesblokken.
  * - titels === null: de blokken konden niet worden opgehaald. De aanmelding gaat dan door zonder interesses,
  *   zodat een storing nooit een inschrijving tegenhoudt.
- * - Een titel die niet (meer) zichtbaar is: ongeldig (bijvoorbeeld een oud formulier na het uitzetten van een blok).
+ * - Een titel die niet (meer) zichtbaar is, valt weg: wie de pagina openhad terwijl Judith een blok uitzette of
+ *   hernoemde, kan zich dan gewoon aanmelden. Opgeslagen wordt alleen wat op dat moment op de site staat.
  */
-export function toetsInteresses(gekozen: string[], titels: string[] | null): Toetsing {
-  if (titels === null) return { ok: true, interesses: [] };
+export function toetsInteresses(gekozen: string[], titels: string[] | null): string[] {
+  if (titels === null) return [];
   const toegestaan = new Set(titels);
-  return gekozen.every((i) => toegestaan.has(i)) ? { ok: true, interesses: gekozen } : { ok: false };
+  return gekozen.filter((i) => toegestaan.has(i));
 }

@@ -27,17 +27,21 @@ const knopGevaar =
   "inline-flex min-h-[44px] cursor-pointer items-center rounded-full border-[1.5px] border-fout bg-white px-4 font-semibold text-fout hover:bg-fout hover:text-white";
 
 function meldingVoor(code: string | undefined, bericht: string | undefined): string {
+  if (code === "23505" && bericht?.includes("volgorde")) return "Er veranderde tegelijk iets aan de volgorde. Herlaad de pagina en probeer het opnieuw.";
   if (code === "23505") return "Er is al een blok met deze titel. Kies een andere titel.";
   if (code === "23514" && bericht?.includes("maximaal 6")) return `Er kunnen maximaal ${MAX_BLOKKEN} blokken op de site.`;
   if (code === "23514") return "Controleer de titel, de tekst en de beschrijving van de foto.";
   return ALGEMENE_FOUT;
 }
 
+/** Wist een foto uit de bucket. Alleen true als het bestand echt weg is (remove geeft een lege lijst als niets is gewist). */
 async function wisFoto(pad: string | null): Promise<boolean> {
   if (!pad) return true;
-  const { error } = await supabase.storage.from(FOTO_BUCKET).remove([pad]);
-  return !error;
+  const { data, error } = await supabase.storage.from(FOTO_BUCKET).remove([pad]);
+  return !error && data?.length === 1;
 }
+
+const NIET_GEWIST = "maar de foto kon niet worden gewist en staat mogelijk nog online. Laat dit John direct weten.";
 
 type FormProps = {
   blok: Rij | null; // null = nieuw blok
@@ -93,13 +97,14 @@ const BlokFormulier = ({ blok, volgendeVolgorde, onKlaar, onAnnuleer }: FormProp
     setBezig(true);
     setFout("");
     let geuploadPad: string | null = null;
+    let opgeslagen = false; // na een geslaagde database-update de nieuwe foto nooit meer wissen
     try {
       if (nieuweFoto) {
         const { blob, extensie } = await verkleinFoto(nieuweFoto);
         geuploadPad = `${crypto.randomUUID()}.${extensie}`;
         const { error } = await supabase.storage
           .from(FOTO_BUCKET)
-          .upload(geuploadPad, blob, { contentType: blob.type, upsert: false, cacheControl: "3600" });
+          .upload(geuploadPad, blob, { contentType: blob.type, upsert: false, cacheControl: "300" });
         if (error) {
           geuploadPad = null;
           setFout("Het uploaden van de foto lukte niet. Probeer een andere of kleinere foto.");
@@ -126,16 +131,17 @@ const BlokFormulier = ({ blok, volgendeVolgorde, onKlaar, onAnnuleer }: FormProp
         setFout(meldingVoor(error.code, error.message));
         return;
       }
+      opgeslagen = true;
 
       // Oude foto echt wissen als die is vervangen of weggehaald.
       const oudeWeg = oudPad && oudPad !== fotoPad ? await wisFoto(oudPad) : true;
       onKlaar(
         oudeWeg
           ? `Blok "${t}" is opgeslagen.`
-          : `Blok "${t}" is opgeslagen, maar de oude foto kon niet worden gewist. Laat dit John weten.`,
+          : `Blok "${t}" is opgeslagen, ${NIET_GEWIST}`,
       );
     } catch (err) {
-      if (geuploadPad) await wisFoto(geuploadPad);
+      if (geuploadPad && !opgeslagen) await wisFoto(geuploadPad);
       setFout(err instanceof FotoFout ? err.message : ALGEMENE_FOUT);
     } finally {
       setBezig(false);
@@ -262,14 +268,16 @@ const LesblokkenBeheer = () => {
   };
 
   const verwijder = async (r: Rij) => {
+    let fotoWeg = true;
     if (!window.confirm(`Blok "${r.titel}" definitief verwijderen? Dit kan niet ongedaan worden gemaakt.\n\nTip: wil je het later misschien weer gebruiken? Zet het dan liever uit.`)) return;
     await actie(async () => {
       const res = await supabase.from("lesblokken").delete().eq("id", r.id).select("id");
       if (res.error) return res;
       if (!res.data?.length) return { error: { code: "geen" } };
-      await wisFoto(r.foto_pad);
+      fotoWeg = await wisFoto(r.foto_pad);
       return { error: null };
     }, `Blok "${r.titel}" is verwijderd.`);
+    if (!fotoWeg) setMelding(`Blok "${r.titel}" is verwijderd, ${NIET_GEWIST}`);
   };
 
   const klaar = async (m: string) => {
@@ -288,6 +296,10 @@ const LesblokkenBeheer = () => {
         <p className="m-0 text-gedempt">
           Deze blokken staan onder "Wat je kunt verwachten". Wat aan staat, zie je op de site en als vinkje in het aanmeldformulier.
           Maximaal {MAX_BLOKKEN} blokken.
+        </p>
+        <p className="m-0 text-sm text-gedempt">
+          Let op: een foto van een blok dat uit staat, is via een directe link nog te bekijken. Moet een foto echt offline
+          (bijvoorbeeld omdat iemand de toestemming intrekt)? Kies dan Bewerken → Foto weghalen, of verwijder het blok.
         </p>
       </div>
 

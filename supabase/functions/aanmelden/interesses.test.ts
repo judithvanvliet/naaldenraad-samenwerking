@@ -18,18 +18,18 @@ Deno.test("vormcontrole", () => {
 });
 
 Deno.test("geldige titel van een zichtbaar blok: ok", () => {
-  gelijk(toetsInteresses(["Werken aan je eigen project"], ZICHTBAAR), { ok: true, interesses: ["Werken aan je eigen project"] }, "ok");
-  gelijk(toetsInteresses([], ZICHTBAAR), { ok: true, interesses: [] }, "geen keuze");
+  gelijk(toetsInteresses(["Werken aan je eigen project"], ZICHTBAAR), ["Werken aan je eigen project"], "ok");
+  gelijk(toetsInteresses([], ZICHTBAAR), [], "geen keuze");
 });
 
-Deno.test("onbekende titel: ongeldig", () => {
-  gelijk(toetsInteresses(["Breien"], ZICHTBAAR), { ok: false }, "onbekend");
+Deno.test("onbekende titel valt weg, aanmelding gaat door", () => {
+  gelijk(toetsInteresses(["Breien", "De basis"], ZICHTBAAR), ["De basis"], "onbekend");
 });
 
-Deno.test("uitgezet blok (Upcycling staat niet in de zichtbare lijst): ongeldig", () => {
-  gelijk(toetsInteresses(["Upcycling"], ZICHTBAAR), { ok: false }, "uitgezet");
+Deno.test("uitgezet blok (Upcycling staat niet in de zichtbare lijst) wordt niet opgeslagen", () => {
+  gelijk(toetsInteresses(["Upcycling"], ZICHTBAAR), [], "uitgezet");
 });
 
 Deno.test("blokken niet op te halen: aanmelding gaat door zonder interesses", () => {
-  gelijk(toetsInteresses(["De basis"], null), { ok: true, interesses: [] }, "storing");
+  gelijk(toetsInteresses(["De basis"], null), [], "storing");
 });

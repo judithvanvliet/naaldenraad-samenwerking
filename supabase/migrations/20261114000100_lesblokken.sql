@@ -30,9 +30,12 @@ comment on column public.lesblokken.foto_toestemming_op is
 create or replace function privaat.lesblokken_max()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
+  -- Lock zodat twee gelijktijdige inserts niet samen boven de 6 uitkomen; definer zodat de telling niet van RLS afhangt.
+  lock table public.lesblokken in share row exclusive mode;
   if (select count(*) from public.lesblokken) >= 6 then
     raise exception 'maximaal 6 lesblokken' using errcode = 'check_violation';
   end if;
@@ -57,7 +60,8 @@ create trigger lesblokken_bijgewerkt before update on public.lesblokken
 
 alter table public.lesblokken enable row level security;
 revoke all on table public.lesblokken from anon, authenticated;
-grant select on table public.lesblokken to anon;
+-- anon alleen de kolommen die de site nodig heeft (niet foto_toestemming_op of bijgewerkt_op).
+grant select (id, titel, tekst, foto_pad, foto_alt, zichtbaar, volgorde) on table public.lesblokken to anon;
 grant select, insert, update, delete on table public.lesblokken to authenticated;
 
 create policy "Iedereen leest zichtbare lesblokken"
@@ -122,11 +126,25 @@ as $$
   select coalesce(cardinality(i), 0) <= 6
      and not exists (select 1 from unnest(i) as x where x is null or char_length(x) not between 1 and 40);
 $$;
--- De Edge Function schrijft met de service-rol; die moet deze check-functie kunnen uitvoeren.
-grant usage on schema privaat to service_role;
+revoke execute on function privaat.lesblokken_max(), privaat.zet_bijgewerkt_op(), privaat.interesses_geldig(text[]) from public;
 grant execute on function privaat.interesses_geldig(text[]) to authenticated, service_role;
 
-alter table public.aanmeldingen drop constraint if exists aanmeldingen_interesses_check;
+-- Alle bestaande check-constraints op interesses weghalen, ongeacht hun naam, en hard falen als er een blijft staan.
+do $$
+declare c record;
+begin
+  for c in
+    select con.conname from pg_constraint con
+    where con.conrelid = 'public.aanmeldingen'::regclass and con.contype = 'c'
+      and pg_get_constraintdef(con.oid) ilike '%interesses%'
+  loop
+    execute format('alter table public.aanmeldingen drop constraint %I', c.conname);
+  end loop;
+  if exists (select 1 from pg_constraint con where con.conrelid = 'public.aanmeldingen'::regclass and con.contype = 'c'
+             and pg_get_constraintdef(con.oid) ilike '%interesses%') then
+    raise exception 'oude interesse-constraint staat er nog';
+  end if;
+end $$;
 alter table public.aanmeldingen add constraint aanmeldingen_interesses_check check (privaat.interesses_geldig(interesses));
 
 -- Foto's: publieke bucket (lezen via de publieke URL), schrijven alleen beheerders. Geen policy voor anon,

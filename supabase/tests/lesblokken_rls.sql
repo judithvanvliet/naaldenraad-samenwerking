@@ -23,6 +23,8 @@ do $$ begin
   exception when insufficient_privilege then raise notice 'OK anon kan niet wijzigen'; end;
   begin perform public.wissel_lesblokken(gen_random_uuid(), gen_random_uuid()); raise exception 'MISLUKT: anon kon wisselen';
   exception when insufficient_privilege then raise notice 'OK anon kan niet wisselen'; end;
+  begin perform foto_toestemming_op from public.lesblokken; raise exception 'MISLUKT: anon leest toestemmingsmoment';
+  exception when insufficient_privilege then raise notice 'OK anon leest foto_toestemming_op niet'; end;
 end $$;
 reset role;
 
@@ -70,6 +72,16 @@ reset role;
 set local role anon;
 select pg_temp.verwacht((select count(*) from storage.objects where bucket_id = 'lesfotos') = 0, 'anon kan de bucket niet opsommen');
 reset role;
+
+-- De Edge Function schrijft als service_role: de check-functie in schema privaat moet dan werken.
+set local role service_role;
+insert into public.aanmeldingen (voornaam, email, interesses, toestemming_versie)
+  values ('Test', 'rls-service@example.test', array['Werken aan je eigen project'], 'test');
+reset role;
+select pg_temp.verwacht(exists (select 1 from public.aanmeldingen where email = 'rls-service@example.test'), 'service-rol schrijft aanmelding met nieuwe titel');
+select pg_temp.verwacht(not exists (
+  select 1 from pg_constraint where conrelid = 'public.aanmeldingen'::regclass and pg_get_constraintdef(oid) ilike '%De basis%'),
+  'oude vaste interesse-lijst is weg');
 
 -- Interesses: geen vaste lijst meer, wel grenzen.
 select pg_temp.verwacht(privaat.interesses_geldig(array['Werken aan je eigen project']), 'interesse met nieuwe titel geldig');

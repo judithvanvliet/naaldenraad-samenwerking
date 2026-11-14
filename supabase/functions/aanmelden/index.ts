@@ -134,14 +134,10 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  // Interesses: alleen titels van blokken die nu op de site staan. Lukt ophalen niet, dan zonder interesses verder.
+  // Interesses: alleen titels van blokken die nu op de site staan; de rest valt weg. Lukt ophalen niet, dan zonder interesses verder.
   const blokken = await supabase.from("lesblokken").select("titel").eq("zichtbaar", true);
   if (blokken.error) console.error("aanmelden: lesblokken ophalen mislukt", blokken.error.code ?? "onbekend");
-  const toetsing = toetsInteresses(gekozen as string[], blokken.error ? null : blokken.data.map((r) => r.titel));
-  if (!toetsing.ok) {
-    return antwoord(400, { ok: false, fout: MELDING.invoer }, origin);
-  }
-  const interesses = toetsing.interesses;
+  const interesses = toetsInteresses(gekozen as string[], blokken.error ? null : blokken.data.map((r) => r.titel));
 
   // Bestond het adres al? Dan geen nieuwe bedankmail (voorkomt dat iemand een ander adres kan bestoken).
   const bestaand = await supabase.from("aanmeldingen").select("id").eq("email", email).maybeSingle();
