@@ -1,11 +1,13 @@
 import enTeken from "@/assets/en-teken-naald.svg";
 import { BEDRIJF } from "@/lib/inhoud";
 import { InstagramIcoon } from "@/components/Kopbalk";
+import Startscherm from "@/components/Startscherm";
 
 // Tijdelijke teaser voor naaldenraad.nl tot de livegang van de volledige site: alleen het &-teken met de naald,
-// de Instagram-link en de footer. Bewust zonder formulier: er worden hier geen persoonsgegevens verzameld.
+// de Instagram-link en de footer. Bij het eerste bezoek speelt eenmalig de logo-animatie (Startscherm). Bewust zonder formulier: er worden hier geen persoonsgegevens verzameld.
 const Teaser = () => (
   <div className="flex min-h-screen flex-col bg-roze">
+    <Startscherm />
     <main className="flex flex-1 flex-col items-center justify-center gap-10 px-6 py-12">
       <h1 className="sr-only-veld">Naald&amp;Raad – naailessen in Noordwijk</h1>
       <img
