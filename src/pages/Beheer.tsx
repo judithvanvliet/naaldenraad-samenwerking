@@ -2,23 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { downloadTekst, naarCsv } from "@/lib/csv";
 import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
-
-type Aanmelding = {
-  id: string;
-  voornaam: string;
-  email: string;
-  interesses: string[];
-  aangemeld_op: string;
-};
+import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
 
 const ALGEMENE_FOUT ="Er ging iets mis. Probeer het later opnieuw.";
-const datum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
 const knopSecundair =
   "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-5 font-semibold text-aubergine hover:bg-aubergine hover:text-white";
@@ -208,15 +199,6 @@ const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
     setMelding(`Aanmelding van ${r.voornaam} is verwijderd.`);
   };
 
-  const exporteer = () => {
-    if (!rijen) return;
-    const csv = naarCsv(
-      ["Voornaam", "E-mail", "Interesses", "Aangemeld op"],
-      rijen.map((r) => [r.voornaam, r.email, r.interesses.join(", "), new Date(r.aangemeld_op).toISOString().slice(0, 10)]),
-    );
-    downloadTekst(`aanmeldingen-naaldenraad-${new Date().toISOString().slice(0, 10)}.csv`, csv);
-  };
-
   return (
     <div className={`${kaart} flex flex-col gap-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -229,43 +211,7 @@ const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
 
       {rijen === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
 
-      {rijen !== null && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="m-0 text-xl font-semibold">
-              {rijen.length} {rijen.length === 1 ? "aanmelding" : "aanmeldingen"}
-            </p>
-            <button type="button" onClick={exporteer} disabled={rijen.length === 0} className="knop-primair cursor-pointer border-0 disabled:opacity-60">
-              Download CSV
-            </button>
-          </div>
-
-          {rijen.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-3 p-0">
-              {rijen.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 font-bold">{r.voornaam}</p>
-                    <p className="m-0 break-all">{r.email}</p>
-                    <p className="m-0 text-sm text-gedempt">
-                      {r.interesses.length ? r.interesses.join(", ") : "Geen interesse gekozen"} · {datum.format(new Date(r.aangemeld_op))}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => verwijder(r)}
-                    aria-label={`Verwijder aanmelding van ${r.voornaam}`}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border-[1.5px] border-fout bg-white px-4 font-semibold text-fout hover:bg-fout hover:text-white"
-                  >
-                    Verwijderen
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="m-0 text-sm text-gedempt">Tip: download maandelijks de CSV als back-up.</p>
-        </>
-      )}
+      {rijen !== null && <Aanmeldingen rijen={rijen} onVerwijder={verwijder} />}
     </div>
   );
 };
