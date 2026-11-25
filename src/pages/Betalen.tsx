@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
+import { BoekFout, bekijkBetaling, dagEnTijd, euro, isCode, onthoudCode, rondProefbetalingAf, tijd, type Betaling } from "@/lib/boeken";
+import { useNoindex } from "@/lib/noindex";
+
+// Nagebootst betaalscherm. Bij een echte betaaldienst gaat de bezoeker hier naar de pagina van die dienst
+// en komt daarna terug op dit adres; de uitkomst meldt de betaaldienst dan zelf aan de server.
+const Betalen = () => {
+  useNoindex("Betalen – Naald&Raad");
+  const { id } = useParams();
+  const [betaling, setBetaling] = useState<Betaling | null>(null);
+  const [fout, setFout] = useState("");
+  const [bezig, setBezig] = useState(false);
+
+  const laad = useCallback(async () => {
+    if (!isCode(id)) return setFout("Deze betaling bestaat niet.");
+    try {
+      const b = await bekijkBetaling(id);
+      setBetaling(b);
+      if (b.toegangscode) onthoudCode(b.toegangscode);
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : "De betaling laadt niet.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    laad();
+  }, [laad]);
+
+  const rondAf = async (uitkomst: "betaald" | "mislukt" | "afgebroken") => {
+    if (!betaling) return;
+    setBezig(true);
+    setFout("");
+    try {
+      await rondProefbetalingAf(betaling.id, uitkomst);
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : "Dat lukte niet.");
+    }
+    await laad();
+    setBezig(false);
+  };
+
+  const wat = betaling
+    ? betaling.soort === "losse_les" && betaling.les_begint_op
+      ? `${betaling.omschrijving}, ${dagEnTijd(betaling.les_begint_op)}`
+      : betaling.omschrijving
+    : "";
+
+  return (
+    <Kader titel="Betalen" proef={betaling?.proefmodus ?? false}>
+      <p role="alert" className={fout ? `${kaart} m-0 font-semibold text-fout` : "sr-only"}>{fout}</p>
+      {!betaling && !fout && <p className="m-0">Laden…</p>}
+
+      {betaling?.status === "open" && (
+        <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="betaal-kop">
+          <div className="flex flex-col gap-1">
+            <h2 id="betaal-kop" className="kop-h2">{euro(betaling.bedrag_cent)}</h2>
+            <p className="m-0">{wat}</p>
+            {betaling.soort === "losse_les" && (
+              <p className="m-0 text-gedempt">Je plek staat voor je klaar tot {tijd(betaling.verloopt_op)}.</p>
+            )}
+          </div>
+          {betaling.proefmodus ? (
+            <div className="flex flex-col gap-3 rounded-2xl border-2 border-dashed border-oudroze p-4">
+              <p className="m-0 font-semibold">Proefbetaling. Kies zelf hoe de betaling afloopt.</p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={bezig} onClick={() => rondAf("betaald")} className={knopPrimair}>Betaling geslaagd</button>
+                <button type="button" disabled={bezig} onClick={() => rondAf("mislukt")} className={knopSecundair}>Betaling mislukt</button>
+                <button type="button" disabled={bezig} onClick={() => rondAf("afgebroken")} className={knopSecundair}>Ik stop ermee</button>
+              </div>
+            </div>
+          ) : (
+            <p className="m-0 font-semibold">Online betalen staat nog niet open.</p>
+          )}
+        </section>
+      )}
+
+      {betaling?.status === "betaald" && (
+        <section role="status" className={`${kaart} flex flex-col gap-4`}>
+          <h2 className="kop-h2">{betaling.soort === "losse_les" ? "Je les is geboekt" : "Je strippenkaart staat klaar"}</h2>
+          <p className="m-0">
+            {wat}. Je hebt {euro(betaling.bedrag_cent)} betaald.
+          </p>
+          {betaling.toegangscode ? (
+            <>
+              <p className="m-0 text-gedempt">
+                Straks krijg je een mail met je eigen link naar Mijn lessen. In de proefomgeving staat die link hieronder.
+              </p>
+              <Link to={`/mijn/${betaling.toegangscode}`} className={`${knopPrimair} self-start`}>
+                {betaling.soort === "strippenkaart" ? "Naar Mijn lessen om te boeken" : "Naar Mijn lessen"}
+              </Link>
+            </>
+          ) : (
+            <p className="m-0 text-gedempt">Je krijgt een mail met je eigen link naar Mijn lessen.</p>
+          )}
+        </section>
+      )}
+
+      {betaling && ["mislukt", "afgebroken", "verlopen"].includes(betaling.status) && (
+        <section role="status" className={`${kaart} flex flex-col gap-4`}>
+          <h2 className="kop-h2">
+            {betaling.status === "mislukt" ? "De betaling is mislukt" : betaling.status === "afgebroken" ? "Je bent gestopt met betalen" : "De tijd om te betalen is voorbij"}
+          </h2>
+          <p className="m-0">
+            Er is niets afgeschreven{betaling.soort === "losse_les" ? " en je plek is weer vrijgegeven" : ""}. Je kunt het opnieuw proberen
+            vanuit de agenda.
+          </p>
+          <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>
+        </section>
+      )}
+
+      {betaling?.status === "terug_te_betalen" && (
+        <section role="status" className={`${kaart} flex flex-col gap-4`}>
+          <h2 className="kop-h2">Je krijgt je geld terug</h2>
+          <p className="m-0">Deze boeking gaat niet door. Het bedrag van {euro(betaling.bedrag_cent)} wordt teruggestort.</p>
+          <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>
+        </section>
+      )}
+    </Kader>
+  );
+};
+
+export default Betalen;

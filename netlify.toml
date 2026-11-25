@@ -23,6 +23,21 @@
   status = 200
 
 [[redirects]]
+  from = "/boeken"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/boeken/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/mijn/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 404
@@ -48,6 +63,21 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
+
+# Boeken en Mijn lessen: niet indexeren. De link naar Mijn lessen bevat een persoonlijke code,
+# dus geen verwijzer meesturen en niets bewaren in tussenopslag.
+[[headers]]
+  for = "/boeken/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/mijn/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
 
 [[headers]]
   for = "/assets/*"

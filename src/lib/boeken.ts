@@ -1,0 +1,153 @@
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
+
+// Boeken en betalen (demo). Bezoekers praten alleen met functies in de database; die dwingen de spelregels af.
+// Kale fetch in plaats van supabase-js, net als bij de lesblokken: de bibliotheek blijft in /beheer.
+
+export type Lesmoment = {
+  id: string;
+  begint_op: string;
+  les: string;
+  doelgroep: "volwassenen" | "kinderen";
+  strip_geldig: boolean;
+  prijs_cent: number;
+  duur_minuten: number;
+  status: "gepland" | "afgezegd";
+  vrij: number;
+  plekken: number;
+};
+
+export type Kaartsoort = { id: string; naam: string; strippen: number; prijs_cent: number; geldig_maanden: number };
+
+export type Aanbod = { proefmodus: boolean; afzegtermijn_uren: number; kaarten: Kaartsoort[]; agenda: Lesmoment[] };
+
+export type Betaling = {
+  id: string;
+  soort: "losse_les" | "strippenkaart";
+  bedrag_cent: number;
+  status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "terug_te_betalen";
+  verloopt_op: string;
+  omschrijving: string;
+  les_begint_op: string | null;
+  proefmodus: boolean;
+  toegangscode: string | null;
+};
+
+export type MijnKaart = {
+  id: string;
+  naam: string;
+  strippen_totaal: number;
+  saldo: number;
+  gekocht_op: string;
+  geldig_tot: string;
+  verlopen: boolean;
+};
+
+export type MijnBoeking = {
+  id: string;
+  lesmoment_id: string;
+  les: string;
+  begint_op: string;
+  duur_minuten: number;
+  status: "geboekt" | "afgezegd" | "te_laat_afgezegd" | "niet_gekomen" | "les_afgezegd";
+  betaalwijze: "strip" | "los";
+  kosteloos_tot: string;
+  kan_kosteloos: boolean;
+  kan_afzeggen: boolean;
+};
+
+export type Overzicht = { voornaam: string; afzegtermijn_uren: number; kaarten: MijnKaart[]; boekingen: MijnBoeking[] };
+
+/** Een spelregel die de database weigert. `code` is vast, `message` is een zin voor de bezoeker. */
+export class BoekFout extends Error {
+  code: string;
+  constructor(code: string, bericht: string) {
+    super(bericht);
+    this.code = code;
+  }
+}
+
+const ALGEMEEN = "Er ging iets mis. Probeer het zo nog een keer.";
+
+export async function rpc<T>(functie: string, args: Record<string, unknown> = {}, token?: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${functie}`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token ?? SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(args),
+    });
+  } catch {
+    throw new BoekFout("netwerk", "Geen verbinding. Kijk of je internet hebt en probeer het opnieuw.");
+  }
+  if (res.ok) return (res.status === 204 ? null : await res.json()) as T;
+  const fout = (await res.json().catch(() => null)) as { code?: string; message?: string; details?: string } | null;
+  // Spelregelfouten komen als P0001 met de code in "details" en de zin in "message".
+  if (fout?.code === "P0001" && fout.details && fout.message) throw new BoekFout(fout.details, fout.message);
+  throw new BoekFout("onbekend", ALGEMEEN);
+}
+
+export const haalAanbod = () => rpc<Aanbod>("boek_aanbod");
+export const boekLosseLes = (lesmoment: string, voornaam: string, email: string) =>
+  rpc<{ betaling_id: string }>("boek_losse_les", { p_lesmoment: lesmoment, p_voornaam: voornaam, p_email: email });
+export const koopKaart = (kaartsoort: string, voornaam: string, email: string) =>
+  rpc<{ betaling_id: string }>("koop_strippenkaart", { p_kaartsoort: kaartsoort, p_voornaam: voornaam, p_email: email });
+export const bekijkBetaling = (id: string) => rpc<Betaling>("betaling_bekijken", { p_betaling: id });
+export const rondProefbetalingAf = (id: string, uitkomst: "betaald" | "mislukt" | "afgebroken") =>
+  rpc<{ status: Betaling["status"] }>("proef_betaling_afronden", { p_betaling: id, p_uitkomst: uitkomst });
+export const haalOverzicht = (code: string) => rpc<Overzicht>("mijn_overzicht", { p_code: code });
+export const boekMetStrip = (code: string, lesmoment: string) =>
+  rpc<{ boeking_id: string }>("boek_met_strip", { p_code: code, p_lesmoment: lesmoment });
+export const zegAf = (code: string, boeking: string) => rpc<{ op_tijd: boolean }>("zeg_boeking_af", { p_code: code, p_boeking: boeking });
+export const verzet = (code: string, boeking: string, nieuw: string) =>
+  rpc<{ boeking_id: string }>("verzet_boeking", { p_code: code, p_boeking: boeking, p_nieuw_lesmoment: nieuw });
+
+// ---- Weergave: altijd Nederlandse tijd, ook als het apparaat anders staat ingesteld ----
+const TZ = "Europe/Amsterdam";
+const dagFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+const tijdFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const datumFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+const kortFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
+
+export const dag = (iso: string) => dagFmt.format(new Date(iso));
+export const tijd = (iso: string) => tijdFmt.format(new Date(iso));
+export const datum = (iso: string) => datumFmt.format(new Date(iso));
+export const dagKort = (iso: string) => kortFmt.format(new Date(iso));
+export const dagEnTijd = (iso: string) => `${dag(iso)} om ${tijd(iso)}`;
+
+export function tijdvak(iso: string, duurMinuten: number): string {
+  const eind = new Date(new Date(iso).getTime() + duurMinuten * 60000).toISOString();
+  return `${tijd(iso)} – ${tijd(eind)}`;
+}
+
+export function euro(cent: number): string {
+  return new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cent / 100);
+}
+
+// ---- De link naar "Mijn lessen" onthouden op dit apparaat, zodat boeken met een strip één tik is ----
+const SLEUTEL = "nr-mijn-code";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isCode = (s: string | undefined | null): s is string => !!s && UUID.test(s);
+
+export function onthoudenCode(): string | null {
+  try {
+    const c = window.localStorage.getItem(SLEUTEL);
+    return isCode(c) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export function onthoudCode(code: string | null) {
+  try {
+    if (code) window.localStorage.setItem(SLEUTEL, code);
+    else window.localStorage.removeItem(SLEUTEL);
+  } catch {
+    /* privévenster: dan onthouden we niets */
+  }
+}

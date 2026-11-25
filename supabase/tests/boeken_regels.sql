@@ -1,0 +1,250 @@
+-- Spelregels van boeken en betalen. Alleen lokaal draaien; alles in één transactie die wordt teruggedraaid.
+-- Draaien: docker exec -i supabase_db_naaldenraad psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/boeken_regels.sql
+-- Elke regel "OK ..." is een geslaagde controle; een fout stopt het script.
+-- now() staat binnen een transactie stil. De tests verschuiven daarom de lestijd of de geldigheid, niet de klok.
+begin;
+
+create or replace function pg_temp.verwacht(ok boolean, wat text) returns void language plpgsql as $$
+begin
+  if not coalesce(ok, false) then raise exception 'MISLUKT: %', wat; end if;
+  raise notice 'OK %', wat;
+end $$;
+
+-- Roept een stuk SQL aan en verwacht een spelregelfout met deze code (detail van de fout).
+create or replace function pg_temp.verwacht_fout(q text, code text, wat text) returns void language plpgsql as $$
+declare d text;
+begin
+  begin
+    execute q;
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics d = pg_exception_detail;
+    if d = code then raise notice 'OK %', wat; return; end if;
+    raise exception 'MISLUKT: % (kreeg %, verwachtte %)', wat, d, code;
+  end;
+  raise exception 'MISLUKT: % (geen fout)', wat;
+end $$;
+
+-- Eigen testaanbod, los van de proefgegevens.
+update public.boek_instellingen set proefmodus = true, betaaltermijn_minuten = 15, afzegtermijn_uren = 24;
+insert into public.lessoorten (id, naam, doelgroep, strip_geldig, prijs_cent, max_deelnemers) values
+  ('00000000-0000-0000-0000-0000000000a1', 'Test eigen project', 'volwassenen', true, 2500, 2),
+  ('00000000-0000-0000-0000-0000000000a2', 'Test kids', 'kinderen', false, 1500, 2),
+  ('00000000-0000-0000-0000-0000000000a3', 'Test basis', 'volwassenen', false, 2500, 2);
+insert into public.lesmomenten (id, lessoort_id, begint_op, max_deelnemers) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', now() + interval '7 days', 2),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2', now() + interval '7 days', 2),
+  ('00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000a1', now() + interval '24 hours 1 minute', 2),
+  ('00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-0000000000a1', now() + interval '23 hours 59 minutes', 2),
+  ('00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000a1', now() + interval '24 hours', 2),
+  ('00000000-0000-0000-0000-0000000000b6', '00000000-0000-0000-0000-0000000000a1', now() + interval '14 days', 1),
+  ('00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000a3', now() + interval '7 days', 2),
+  ('00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000a1', now() + interval '21 days', 2),
+  ('00000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-0000000000a1', now() - interval '1 hour', 2);
+insert into public.kaartsoorten (id, naam, strippen, prijs_cent) values
+  ('00000000-0000-0000-0000-0000000000c5', 'Test kaart 5', 5, 10000);
+
+create temp table t (naam text primary key, waarde text) on commit drop;
+grant all on t to anon, authenticated;
+
+-- ============ Als bezoeker (anon): tabellen dicht, functies open ============
+set local role anon;
+do $$ begin
+  begin perform 1 from public.klanten; raise exception 'MISLUKT: anon leest klanten';
+  exception when insufficient_privilege then raise notice 'OK anon leest de tabel klanten niet'; end;
+  begin perform 1 from public.boekingen; raise exception 'MISLUKT: anon leest boekingen';
+  exception when insufficient_privilege then raise notice 'OK anon leest de tabel boekingen niet'; end;
+  begin insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers) values ('00000000-0000-0000-0000-0000000000a1', now(), 1);
+    raise exception 'MISLUKT: anon voegt lesmoment toe';
+  exception when insufficient_privilege then raise notice 'OK anon voegt geen lesmoment toe'; end;
+  begin perform public.beheer_rooster(); raise exception 'MISLUKT: anon leest het rooster van het beheer';
+  exception when insufficient_privilege then raise notice 'OK anon roept beheer_rooster niet aan'; end;
+  begin perform privaat.verwerk_betaling(gen_random_uuid(), 'betaald'); raise exception 'MISLUKT: anon verwerkt een betaling rechtstreeks';
+  exception when insufficient_privilege then raise notice 'OK anon kan privaat.verwerk_betaling niet aanroepen'; end;
+end $$;
+
+select pg_temp.verwacht(jsonb_array_length(public.boek_aanbod() -> 'agenda') >= 8, 'aanbod toont de komende lessen');
+select pg_temp.verwacht(not exists (select 1 from jsonb_array_elements(public.boek_aanbod() -> 'agenda') e
+  where e ->> 'id' = '00000000-0000-0000-0000-0000000000b9'), 'aanbod toont geen les die al begonnen is');
+
+-- ---- Strippenkaart kopen ----
+insert into t select 'bet_kaart_a', public.koop_strippenkaart('00000000-0000-0000-0000-0000000000c5', 'Anna', 'Anna@Example.test ') ->> 'betaling_id';
+select pg_temp.verwacht_fout($q$select public.mijn_overzicht(gen_random_uuid())$q$, 'onbekende_code', 'onbekende toegangscode geweigerd');
+select pg_temp.verwacht((public.betaling_bekijken((select waarde from t where naam = 'bet_kaart_a')::uuid) ->> 'toegangscode') is null,
+  'geen toegangscode op het scherm zolang er niet betaald is');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_kaart_a')::uuid, 'betaald') ->> 'status' = 'betaald', 'kaart betaald');
+insert into t select 'code_a', public.betaling_bekijken((select waarde from t where naam = 'bet_kaart_a')::uuid) ->> 'toegangscode';
+select pg_temp.verwacht((select waarde from t where naam = 'code_a') is not null, 'na betaling komt de toegangscode terug (proefmodus)');
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 5, 'nieuwe kaart heeft saldo 5');
+select pg_temp.verwacht(
+  (public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,geldig_tot}')::timestamptz = now() + interval '12 months',
+  'kaart is twaalf maanden geldig vanaf de betaling');
+
+-- Dezelfde betaalmelding komt nog een keer binnen: geen tweede kaart, geen extra strippen.
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_kaart_a')::uuid, 'betaald') ->> 'status' = 'betaald', 'dubbele melding geeft dezelfde status');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_kaart_a')::uuid, 'mislukt') ->> 'status' = 'betaald', 'late melding "mislukt" draait een betaalde kaart niet terug');
+select pg_temp.verwacht(jsonb_array_length(public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) -> 'kaarten') = 1, 'nog steeds één kaart');
+
+-- Mislukte en afgebroken betaling van een kaart: geen kaart.
+insert into t select 'bet_kaart_mis', public.koop_strippenkaart('00000000-0000-0000-0000-0000000000c5', 'Anna', 'anna@example.test') ->> 'betaling_id';
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_kaart_mis')::uuid, 'mislukt') ->> 'status' = 'mislukt', 'kaartbetaling mislukt');
+insert into t select 'bet_kaart_afg', public.koop_strippenkaart('00000000-0000-0000-0000-0000000000c5', 'Anna', 'anna@example.test') ->> 'betaling_id';
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_kaart_afg')::uuid, 'afgebroken') ->> 'status' = 'afgebroken', 'kaartbetaling afgebroken');
+select pg_temp.verwacht(jsonb_array_length(public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) -> 'kaarten') = 1, 'mislukt en afgebroken leveren geen kaart op');
+
+-- ---- Boeken met een strip ----
+insert into t select 'boeking_a1', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b1') ->> 'boeking_id';
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 4, 'boeken kost één strip');
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b1')$q$, 'al_geboekt', 'dezelfde les twee keer boeken geweigerd');
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b2')$q$, 'strip_niet_geldig', 'volwassenenkaart geldt niet voor de Kids Studio');
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b7')$q$, 'strip_niet_geldig', 'geen strip voor een les waar de kaart niet voor geldt');
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b9')$q$, 'les_voorbij', 'een les die al begonnen is, is niet te boeken');
+
+-- ---- Afzeggen rond de grens van 24 uur (gemeten vanaf de lestijd) ----
+insert into t select 'boeking_b3', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b3') ->> 'boeking_id';
+insert into t select 'boeking_b4', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b4') ->> 'boeking_id';
+insert into t select 'boeking_b5', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b5') ->> 'boeking_id';
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 1, 'vier lessen geboekt, saldo 1');
+select pg_temp.verwacht((public.zeg_boeking_af((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_b3')::uuid) ->> 'op_tijd')::boolean,
+  'afzeggen 24 uur en 1 minuut vooraf is op tijd');
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 2, 'op tijd afgezegd: strip terug');
+select pg_temp.verwacht(not (public.zeg_boeking_af((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_b4')::uuid) ->> 'op_tijd')::boolean,
+  'afzeggen 23 uur en 59 minuten vooraf is te laat');
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 2, 'te laat afgezegd: strip blijft weg');
+select pg_temp.verwacht((public.zeg_boeking_af((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_b5')::uuid) ->> 'op_tijd')::boolean,
+  'afzeggen precies 24 uur vooraf telt als op tijd');
+select pg_temp.verwacht_fout($q$select public.zeg_boeking_af((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_b5')::uuid)$q$, 'niet_af_te_zeggen', 'twee keer afzeggen geeft geen tweede strip');
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 3, 'saldo na de drie afzeggingen is 3');
+-- De plek van de te laat afgezegde les komt wel vrij voor een ander.
+select pg_temp.verwacht((select (e ->> 'vrij')::int from jsonb_array_elements(public.boek_aanbod() -> 'agenda') e where e ->> 'id' = '00000000-0000-0000-0000-0000000000b4') = 2,
+  'na te laat afzeggen is de plek weer vrij');
+
+-- ---- Verzetten ----
+insert into t select 'boeking_a8', public.verzet_boeking((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_a1')::uuid, '00000000-0000-0000-0000-0000000000b8') ->> 'boeking_id';
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 3, 'verzetten kost geen extra strip');
+insert into t select 'boeking_b4b', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b4') ->> 'boeking_id';
+select pg_temp.verwacht_fout($q$select public.verzet_boeking((select waarde from t where naam = 'code_a')::uuid, (select waarde from t where naam = 'boeking_b4b')::uuid, '00000000-0000-0000-0000-0000000000b1')$q$,
+  'te_laat_om_te_verzetten', 'binnen 24 uur verzetten geweigerd');
+reset role;
+select pg_temp.verwacht((select status from public.boekingen where id = (select waarde from t where naam = 'boeking_b4b')::uuid) = 'geboekt',
+  'na een geweigerde verzetting staat de oude boeking er nog');
+set local role anon;
+
+-- ---- De laatste plek: les b6 heeft één plek ----
+insert into t select 'bet_los_b', public.boek_losse_les('00000000-0000-0000-0000-0000000000b6', 'Bas', 'bas@example.test') ->> 'betaling_id';
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b6')$q$,
+  'les_vol', 'een plek die wacht op betaling is bezet voor een ander');
+select pg_temp.verwacht_fout($q$select public.boek_losse_les('00000000-0000-0000-0000-0000000000b6', 'Cor', 'cor@example.test')$q$, 'les_vol', 'volle les weigert een losse boeking');
+-- Bas breekt af: de plek komt vrij.
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_b')::uuid, 'afgebroken') ->> 'status' = 'afgebroken', 'losse les afgebroken');
+select pg_temp.verwacht((select (e ->> 'vrij')::int from jsonb_array_elements(public.boek_aanbod() -> 'agenda') e where e ->> 'id' = '00000000-0000-0000-0000-0000000000b6') = 1,
+  'na een afgebroken betaling is de plek weer vrij');
+-- Bas probeert opnieuw en betaalt.
+insert into t select 'bet_los_b2', public.boek_losse_les('00000000-0000-0000-0000-0000000000b6', 'Bas', 'bas@example.test') ->> 'betaling_id';
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_b2')::uuid, 'betaald') ->> 'status' = 'betaald', 'losse les betaald');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_b2')::uuid, 'betaald') ->> 'status' = 'betaald', 'dubbele melding losse les verandert niets');
+reset role;
+select pg_temp.verwacht((select count(*) from public.boekingen where lesmoment_id = '00000000-0000-0000-0000-0000000000b6' and status = 'geboekt') = 1, 'precies één boeking op de laatste plek');
+select pg_temp.verwacht((select count(*) from public.klanten where email = 'bas@example.test') = 1, 'een e-mailadres is één klant');
+select pg_temp.verwacht((select count(*) from public.klanten where email = 'anna@example.test') = 1, 'hoofdletters en spaties in het adres maken geen tweede klant');
+
+-- ---- Verlopen betaaltermijn ----
+-- Dia houdt een plek vast op b7 (2 plekken), de termijn verstrijkt.
+set local role anon;
+insert into t select 'bet_los_d', public.boek_losse_les('00000000-0000-0000-0000-0000000000b7', 'Dia', 'dia@example.test') ->> 'betaling_id';
+reset role;
+update public.betalingen set verloopt_op = now() - interval '1 minute' where id = (select waarde from t where naam = 'bet_los_d')::uuid;
+set local role anon;
+select pg_temp.verwacht(public.betaling_bekijken((select waarde from t where naam = 'bet_los_d')::uuid) ->> 'status' = 'verlopen', 'betaalscherm toont een verlopen termijn');
+select pg_temp.verwacht((select (e ->> 'vrij')::int from jsonb_array_elements(public.boek_aanbod() -> 'agenda') e where e ->> 'id' = '00000000-0000-0000-0000-0000000000b7') = 2,
+  'een verlopen betaaltermijn houdt geen plek meer vast');
+-- De les loopt vol met twee anderen; daarna komt de betaling van Dia alsnog binnen.
+insert into t select 'bet_los_e', public.boek_losse_les('00000000-0000-0000-0000-0000000000b7', 'Eva', 'eva@example.test') ->> 'betaling_id';
+insert into t select 'bet_los_f', public.boek_losse_les('00000000-0000-0000-0000-0000000000b7', 'Fem', 'fem@example.test') ->> 'betaling_id';
+select public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_e')::uuid, 'betaald');
+select public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_f')::uuid, 'betaald');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_d')::uuid, 'betaald') ->> 'status' = 'terug_te_betalen',
+  'te laat betaald voor een volle les: geen plek, geld terug');
+reset role;
+select pg_temp.verwacht((select count(*) from public.boekingen where lesmoment_id = '00000000-0000-0000-0000-0000000000b7' and status = 'geboekt') = 2, 'de les is niet overboekt');
+
+-- ---- Losse les op tijd afzeggen ----
+insert into t select 'code_e', toegangscode::text from public.klanten where email = 'eva@example.test';
+set local role anon;
+select pg_temp.verwacht((public.zeg_boeking_af((select waarde from t where naam = 'code_e')::uuid,
+  (public.mijn_overzicht((select waarde from t where naam = 'code_e')::uuid) #>> '{boekingen,0,id}')::uuid) ->> 'op_tijd')::boolean, 'losse les op tijd afgezegd');
+reset role;
+select pg_temp.verwacht((select status from public.betalingen where id = (select waarde from t where naam = 'bet_los_e')::uuid) = 'terug_te_betalen',
+  'betaling van de afgezegde losse les staat op terug te betalen');
+
+-- Een andere cursist kan de boeking van Anna niet afzeggen.
+set local role anon;
+select pg_temp.verwacht_fout($q$select public.zeg_boeking_af((select waarde from t where naam = 'code_e')::uuid, (select waarde from t where naam = 'boeking_a8')::uuid)$q$,
+  'boeking_onbekend', 'met de code van een ander zeg je geen boeking af');
+reset role;
+
+-- ---- Kaart die verloopt tussen boeken en lesdatum ----
+insert into public.lesmomenten (id, lessoort_id, begint_op, max_deelnemers) values
+  ('00000000-0000-0000-0000-0000000000ba', '00000000-0000-0000-0000-0000000000a1', now() + interval '28 days', 2);
+update public.strippenkaarten set geldig_tot = now() + interval '10 days'
+  where klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'actief';
+set local role anon;
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000ba')$q$,
+  'kaart_verlopen_op_lesdag', 'kaart die voor de lesdag verloopt, boekt die les niet');
+insert into t select 'boeking_a1b', public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b1') ->> 'boeking_id';
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,saldo}')::int = 1, 'een les binnen de geldigheid boekt wel (saldo 1)');
+reset role;
+update public.strippenkaarten set geldig_tot = now() - interval '1 day'
+  where klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'actief';
+set local role anon;
+select pg_temp.verwacht((public.mijn_overzicht((select waarde from t where naam = 'code_a')::uuid) #>> '{kaarten,0,verlopen}')::boolean, 'overzicht toont de kaart als verlopen');
+select pg_temp.verwacht_fout($q$select public.boek_met_strip((select waarde from t where naam = 'code_a')::uuid, '00000000-0000-0000-0000-0000000000b3')$q$,
+  'kaart_verlopen_op_lesdag', 'met een verlopen kaart boek je niet, ook al staan er strippen op');
+reset role;
+
+-- ============ Beheer ============
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"iemand@example.com","role":"authenticated"}', true);
+select pg_temp.verwacht((select count(*) from public.klanten) = 0, 'ingelogde niet-beheerder ziet geen klanten');
+select pg_temp.verwacht((select count(*) from public.boekingen) = 0, 'ingelogde niet-beheerder ziet geen boekingen');
+select pg_temp.verwacht_fout($q$select public.beheer_rooster()$q$, 'geen_beheerder', 'niet-beheerder krijgt het rooster niet');
+select pg_temp.verwacht_fout($q$select public.beheer_les_afzeggen('00000000-0000-0000-0000-0000000000b8')$q$, 'geen_beheerder', 'niet-beheerder zegt geen les af');
+do $$ begin
+  begin insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers) values ('00000000-0000-0000-0000-0000000000a1', now() + interval '40 days', 4);
+    raise exception 'MISLUKT: niet-beheerder voegt lesmoment toe';
+  exception when insufficient_privilege then raise notice 'OK niet-beheerder voegt geen lesmoment toe'; end;
+  begin update public.klanten set voornaam = 'x'; raise exception 'MISLUKT: ingelogd wijzigt klanten';
+  exception when insufficient_privilege then raise notice 'OK ook een beheerder wijzigt klanten niet rechtstreeks'; end;
+end $$;
+
+select set_config('request.jwt.claims', '{"email":"test-beheerder@example.test","role":"authenticated"}', true);
+select pg_temp.verwacht((select count(*) from public.klanten) >= 5, 'beheerder ziet de klanten');
+insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers) values ('00000000-0000-0000-0000-0000000000a1', now() + interval '40 days', 4);
+select pg_temp.verwacht(true, 'beheerder voegt een lesmoment toe');
+select pg_temp.verwacht(exists (select 1 from jsonb_array_elements(public.beheer_rooster()) m, jsonb_array_elements(m -> 'deelnemers') d
+  where m ->> 'id' = '00000000-0000-0000-0000-0000000000b6' and d ->> 'voornaam' = 'Bas'), 'rooster toont de deelnemerslijst');
+-- Niet gekomen: strip blijft weg.
+select public.beheer_niet_gekomen((select waarde from t where naam = 'boeking_b4b')::uuid);
+select pg_temp.verwacht((select status from public.boekingen where id = (select waarde from t where naam = 'boeking_b4b')::uuid) = 'niet_gekomen', 'niet gekomen vastgelegd');
+select pg_temp.verwacht(privaat.is_beheerder(), 'beheerder herkend');
+-- De docent zegt les b8 af: Anna krijgt haar strip terug.
+select pg_temp.verwacht(public.beheer_les_afzeggen('00000000-0000-0000-0000-0000000000b8') = 1, 'les afgezegd door de docent, één boeking geraakt');
+reset role;
+select pg_temp.verwacht(privaat.saldo((select id from public.strippenkaarten where klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'actief')) = 2,
+  'niet gekomen kost de strip, afgezegd door de docent geeft de strip terug (saldo 2)');
+set local role anon;
+select pg_temp.verwacht_fout($q$select public.boek_losse_les('00000000-0000-0000-0000-0000000000b8', 'Gijs', 'gijs@example.test')$q$, 'les_afgezegd', 'een afgezegde les is niet te boeken');
+reset role;
+
+-- Boekhouding van de strippen: het saldo is nooit negatief en nooit hoger dan de kaart.
+select pg_temp.verwacht(not exists (select 1 from public.strippenkaarten k where privaat.saldo(k.id) < 0 or privaat.saldo(k.id) > k.strippen_totaal),
+  'geen kaart met een saldo onder nul of boven het totaal');
+
+-- ============ Buiten proefmodus ============
+update public.boek_instellingen set proefmodus = false;
+set local role anon;
+insert into t select 'bet_echt', public.boek_losse_les('00000000-0000-0000-0000-0000000000b1', 'Hans', 'hans@example.test') ->> 'betaling_id';
+select pg_temp.verwacht_fout($q$select public.proef_betaling_afronden((select waarde from t where naam = 'bet_echt')::uuid, 'betaald')$q$, 'geen_proefmodus', 'buiten proefmodus werkt het proefbetalen niet');
+select pg_temp.verwacht((public.betaling_bekijken((select waarde from t where naam = 'bet_kaart_a')::uuid) ->> 'toegangscode') is null, 'buiten proefmodus komt de toegangscode nooit op het scherm');
+reset role;
+
+rollback;

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
+import Rooster from "@/components/beheer/Rooster";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
@@ -266,6 +267,7 @@ const Beheer = () => {
         )}
         {status === "beheerder" && (
           <>
+            <Rooster />
             <LesblokkenBeheer />
             <FotosBeheer />
             <Overzicht onUitloggen={uitloggen} />
