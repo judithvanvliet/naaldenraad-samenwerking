@@ -75,13 +75,13 @@ const MijnLessen = () => {
       if (!op_tijd) return `Je hebt ${b.les} afgezegd. Dat was binnen ${mijn?.afzegtermijn_uren ?? 24} uur voor de les, dus ${b.betaalwijze === "strip" ? "de strip is van je kaart af" : "je krijgt het lesgeld niet terug"}.`;
       return b.betaalwijze === "strip"
         ? `Je hebt ${b.les} afgezegd. De strip staat weer op je kaart.`
-        : `Je hebt ${b.les} afgezegd. Je krijgt het lesgeld terug.`;
+        : `Je hebt ${b.les} afgezegd. Het lesgeld krijg je niet terug.`;
     });
 
   const bevestigVerzetten = (b: MijnBoeking, nieuw: string, tekst: string) =>
     doe(async () => {
       await verzet(code!, b.id, nieuw);
-      return `Verzet naar ${tekst}. Dat kostte geen extra strip.`;
+      return b.betaalwijze === "strip" ? `Verzet naar ${tekst}. Dat kostte geen extra strip.` : `Verzet naar ${tekst}. Je hoeft niet opnieuw te betalen.`;
     });
 
   const uren = mijn?.afzegtermijn_uren ?? 24;
@@ -132,16 +132,20 @@ const MijnLessen = () => {
                       <span>
                         {dagEnTijd(b.begint_op).replace(/ om .*/, "")}, {tijdvak(b.begint_op, b.duur_minuten)}
                       </span>
-                      <span className={cn("text-[0.9375rem]", b.kan_kosteloos ? "text-gedempt" : "font-semibold text-fout")}>
-                        {b.kan_kosteloos
-                          ? `Kosteloos afzeggen of verzetten kan tot ${dagEnTijd(b.kosteloos_tot)}.`
+                      <span className={cn("text-[0.9375rem]", b.kan_kosteloos || b.betaalwijze === "cursus" ? "text-gedempt" : "font-semibold text-fout")}>
+                        {b.betaalwijze === "cursus"
+                          ? "Deze les hoort bij je cursus. Afzeggen of verzetten kan niet zelf."
+                          : b.kan_kosteloos
+                          ? b.betaalwijze === "strip"
+                            ? `Kosteloos afzeggen of verzetten kan tot ${dagEnTijd(b.kosteloos_tot)}.`
+                            : `Kosteloos verzetten kan tot ${dagEnTijd(b.kosteloos_tot)}. Bij afzeggen krijg je het lesgeld niet terug.`
                           : `Kosteloos afzeggen kan niet meer. Zeg je nu af, dan ${b.betaalwijze === "strip" ? "blijft de strip weg" : "krijg je het lesgeld niet terug"}.`}
                       </span>
                     </div>
 
-                    {!open && (
+                    {!open && b.kan_afzeggen && (
                       <div className="flex flex-wrap gap-2">
-                        {b.kan_kosteloos && b.betaalwijze === "strip" && (
+                        {b.kan_kosteloos && (
                           <button type="button" disabled={bezig} onClick={() => setVraag({ soort: "verzetten", boeking: b })} className={knopSecundair}>
                             Verzetten
                           </button>
@@ -158,7 +162,7 @@ const MijnLessen = () => {
                           {b.kan_kosteloos
                             ? b.betaalwijze === "strip"
                               ? "Weet je het zeker? Je krijgt je strip terug."
-                              : "Weet je het zeker? Je krijgt het lesgeld terug."
+                              : "Weet je het zeker? Je krijgt het lesgeld niet terug. Verzetten naar een andere les kan nu nog wel kosteloos."
                             : b.betaalwijze === "strip"
                               ? `Weet je het zeker? De les begint binnen ${uren} uur, dus je strip krijg je niet terug.`
                               : `Weet je het zeker? De les begint binnen ${uren} uur, dus je krijgt het lesgeld niet terug.`}
@@ -174,7 +178,15 @@ const MijnLessen = () => {
                       <div className="flex flex-col gap-3 rounded-xl bg-white p-4">
                         <p className="m-0 font-semibold">Kies de les waar je naartoe wilt.</p>
                         <Agenda
-                          lessen={aanbod.agenda.filter((l) => l.status === "gepland" && l.strip_geldig && l.vrij > 0 && !geboekt.has(l.id))}
+                          lessen={aanbod.agenda.filter(
+                            (l) =>
+                              l.status === "gepland" &&
+                              l.vrij > 0 &&
+                              !geboekt.has(l.id) &&
+                              l.doelgroep === b.doelgroep &&
+                              // Met een strip naar elke les waar de kaart voor geldt, een losse les naar een les met dezelfde prijs.
+                              (b.betaalwijze === "strip" ? l.strip_geldig : l.prijs_cent === b.prijs_cent),
+                          )}
                           leeg="Er is nu geen andere les met een vrije plek."
                           actie={(les) => (
                             <button type="button" disabled={bezig} onClick={() => bevestigVerzetten(b, les.id, `${les.les}, ${dagEnTijd(les.begint_op)}`)} className={knopSecundair}>

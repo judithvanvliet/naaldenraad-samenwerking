@@ -1,33 +1,68 @@
--- Proefgegevens voor de demo van boeken en betalen. Alles hierin is verzonnen: lestijden, prijzen en groepsgrootte
--- zijn voorbeelden tot Judith ze heeft opgegeven. Nooit op productie draaien: zet proefmodus aan.
+-- Proefgegevens voor de demo van boeken en betalen. Nooit op productie draaien: zet proefmodus aan.
+-- Rooster, groepsgrootte en prijzen komen uit de antwoorden van Judith van 27-11-2026.
+-- Nog verzonnen: tijd en prijs van de proefworkshop voor kinderen op 23 december.
+-- De cursus Kleding herstellen en (ver)maken (6 lessen, 185 euro) staat er nog niet in: die wordt als pakket geboekt.
 -- Opnieuw draaien mag; bestaande rijen blijven staan.
 
 update public.boek_instellingen set proefmodus = true;
 
 insert into public.lessoorten (naam, doelgroep, strip_geldig, prijs_cent, duur_minuten, max_deelnemers) values
-  ('Werken aan je eigen project', 'volwassenen', true, 2750, 120, 8),
-  ('Upcycling', 'volwassenen', true, 2750, 120, 8),
-  ('De basis', 'volwassenen', false, 2750, 120, 8),
-  ('Kids Studio', 'kinderen', false, 1750, 90, 6)
-on conflict (naam) do nothing;
+  ('Werken aan je eigen project', 'volwassenen', true, 3500, 120, 8),
+  ('Kids Studio', 'kinderen', true, 2750, 90, 6),
+  ('Proefworkshop kinderen', 'kinderen', false, 1500, 90, 6)
+on conflict (naam) do update set doelgroep = excluded.doelgroep, strip_geldig = excluded.strip_geldig,
+  prijs_cent = excluded.prijs_cent, duur_minuten = excluded.duur_minuten, max_deelnemers = excluded.max_deelnemers, zichtbaar = true;
 
-insert into public.kaartsoorten (naam, strippen, prijs_cent) values
-  ('Strippenkaart 5 lessen', 5, 12500),
-  ('Strippenkaart 8 lessen', 8, 19000),
-  ('Strippenkaart 12 lessen', 12, 27000)
-on conflict (naam) do nothing;
+-- Lessen uit de eerste, verzonnen versie van de demo: uit het zicht, en zonder boekingen ook uit de agenda.
+update public.lessoorten set zichtbaar = false where naam in ('Upcycling', 'De basis');
+-- Het oude rooster was dinsdagavond 19.30 uur (eigen project) en woensdag 14.30 uur (Kids Studio).
+delete from public.lesmomenten m
+  using public.lessoorten s
+  where s.id = m.lessoort_id
+    and (s.naam in ('Upcycling', 'De basis')
+      or (s.naam = 'Werken aan je eigen project' and (m.begint_op at time zone 'Europe/Amsterdam')::time = time '19:30'
+          and extract(isodow from m.begint_op at time zone 'Europe/Amsterdam') = 2)
+      or (s.naam = 'Kids Studio' and (m.begint_op at time zone 'Europe/Amsterdam')::time = time '14:30'))
+    and not exists (select 1 from public.boekingen b where b.lesmoment_id = m.id);
 
--- Acht weken vooruit, in Nederlandse tijd: dinsdagavond eigen project, woensdagmiddag Kids Studio,
--- donderdagavond de basis, en om de week op zaterdagochtend upcycling.
+insert into public.kaartsoorten (naam, doelgroep, strippen, prijs_cent) values
+  ('Strippenkaart 5 lessen', 'volwassenen', 5, 15500),
+  ('Strippenkaart 8 lessen', 'volwassenen', 8, 23000),
+  ('Strippenkaart 12 lessen', 'volwassenen', 12, 32000),
+  ('Kids strippenkaart 5 lessen', 'kinderen', 5, 12500),
+  ('Kids strippenkaart 8 lessen', 'kinderen', 8, 18900),
+  ('Kids strippenkaart 12 lessen', 'kinderen', 12, 25900)
+on conflict (naam) do update set doelgroep = excluded.doelgroep, strippen = excluded.strippen, prijs_cent = excluded.prijs_cent;
+
+-- Proefworkshop voor kinderen op woensdag 23 december 2026. Judith geeft er één of twee; tijd en prijs zijn nog open.
+insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers)
+select s.id, timestamp '2026-12-23 14:00' at time zone 'Europe/Amsterdam', s.max_deelnemers
+from public.lessoorten s where s.naam = 'Proefworkshop kinderen'
+on conflict (lessoort_id, begint_op) do nothing;
+
+-- Vanaf de week van 11 januari 2027 tot en met maart, in Nederlandse tijd:
+-- woensdagmiddag 14.00 uur Kids Studio en donderdagochtend 10.00 uur werken aan je eigen project, elke week.
 insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers)
 select s.id, (d.dag::date + r.tijd) at time zone 'Europe/Amsterdam', s.max_deelnemers
-from generate_series(current_date + 1, current_date + 56, interval '1 day') as d(dag)
+from generate_series(date '2027-01-11', date '2027-03-31', interval '1 day') as d(dag)
 join (values
-  ('Werken aan je eigen project', 2, time '19:30', false),
-  ('Kids Studio', 3, time '14:30', false),
-  ('De basis', 4, time '19:30', false),
-  ('Upcycling', 6, time '10:00', true)
-) as r(les, weekdag, tijd, om_de_week) on extract(isodow from d.dag::date) = r.weekdag
+  ('Kids Studio', 3, time '14:00'),
+  ('Werken aan je eigen project', 4, time '10:00')
+) as r(les, weekdag, tijd) on extract(isodow from d.dag::date) = r.weekdag
 join public.lessoorten s on s.naam = r.les
-where not r.om_de_week or extract(week from d.dag::date)::int % 2 = 0
+on conflict (lessoort_id, begint_op) do nothing;
+
+-- Cursus Kleding herstellen en (ver)maken: zes woensdagochtenden om de week vanaf 13 januari 2027, als pakket.
+-- Judith noemde ook een keer vijf lessen; zes is aangehouden tot zij het bevestigt.
+insert into public.lessoorten (naam, doelgroep, strip_geldig, prijs_cent, duur_minuten, max_deelnemers) values
+  ('Kleding herstellen en (ver)maken', 'volwassenen', false, 3500, 120, 8)
+on conflict (naam) do nothing;
+insert into public.cursussen (naam, prijs_cent, toelichting) values
+  ('Kleding herstellen en (ver)maken', 18500, 'Inclusief basismateriaal voor reparatie, exclusief stof en biasband voor je kledingstuk.')
+on conflict (naam) do update set prijs_cent = excluded.prijs_cent, toelichting = excluded.toelichting;
+insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers, cursus_id)
+select s.id, (d.dag + time '10:00') at time zone 'Europe/Amsterdam', s.max_deelnemers, c.id
+from (values (date '2027-01-13'), (date '2027-01-27'), (date '2027-02-10'), (date '2027-02-24'), (date '2027-03-10'), (date '2027-03-24')) as d(dag)
+join public.lessoorten s on s.naam = 'Kleding herstellen en (ver)maken'
+join public.cursussen c on c.naam = 'Kleding herstellen en (ver)maken'
 on conflict (lessoort_id, begint_op) do nothing;

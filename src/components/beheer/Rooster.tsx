@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 // Lezen en de twee handelingen (niet gekomen, les afzeggen) lopen via functies in de database;
 // een lesmoment toevoegen is een gewone insert die RLS alleen aan beheerders toestaat.
 
-type Deelnemer = { boeking_id: string; voornaam: string; email: string; status: string; betaalwijze: "strip" | "los" };
+type Deelnemer = { boeking_id: string; voornaam: string; email: string; status: string; betaalwijze: "strip" | "los" | "cursus" };
 type Moment = { id: string; les: string; begint_op: string; status: "gepland" | "afgezegd"; plekken: number; bezet: number; deelnemers: Deelnemer[] };
 type Lessoort = { id: string; naam: string; max_deelnemers: number };
 
@@ -119,7 +119,7 @@ const Rooster = () => {
                             {STATUS[d.status] && <span className="font-normal text-fout"> · {STATUS[d.status]}</span>}
                           </span>
                           <span className="break-all text-[0.9375rem] text-gedempt">
-                            {d.email} · {d.betaalwijze === "strip" ? "strip" : "losse les"}
+                            {d.email} · {d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}
                           </span>
                         </span>
                         {d.status === "geboekt" && m.status === "gepland" && (

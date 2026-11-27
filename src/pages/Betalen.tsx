@@ -44,7 +44,9 @@ const Betalen = () => {
   const wat = betaling
     ? betaling.soort === "losse_les" && betaling.les_begint_op
       ? `${betaling.omschrijving}, ${dagEnTijd(betaling.les_begint_op)}`
-      : betaling.omschrijving
+      : betaling.soort === "cursus" && betaling.les_begint_op
+        ? `${betaling.omschrijving}, ${betaling.aantal_lessen} lessen vanaf ${dagEnTijd(betaling.les_begint_op)}`
+        : betaling.omschrijving
     : "";
 
   return (
@@ -57,7 +59,7 @@ const Betalen = () => {
           <div className="flex flex-col gap-1">
             <h2 id="betaal-kop" className="kop-h2">{euro(betaling.bedrag_cent)}</h2>
             <p className="m-0">{wat}</p>
-            {betaling.soort === "losse_les" && (
+            {betaling.soort !== "strippenkaart" && (
               <p className="m-0 text-gedempt">Je plek staat voor je klaar tot {tijd(betaling.verloopt_op)}.</p>
             )}
           </div>
@@ -78,7 +80,7 @@ const Betalen = () => {
 
       {betaling?.status === "betaald" && (
         <section role="status" className={`${kaart} flex flex-col gap-4`}>
-          <h2 className="kop-h2">{betaling.soort === "losse_les" ? "Je les is geboekt" : "Je strippenkaart staat klaar"}</h2>
+          <h2 className="kop-h2">{betaling.soort === "losse_les" ? "Je les is geboekt" : betaling.soort === "cursus" ? "Je cursus is geboekt" : "Je strippenkaart staat klaar"}</h2>
           <p className="m-0">
             {wat}. Je hebt {euro(betaling.bedrag_cent)} betaald.
           </p>
@@ -103,7 +105,7 @@ const Betalen = () => {
             {betaling.status === "mislukt" ? "De betaling is mislukt" : betaling.status === "afgebroken" ? "Je bent gestopt met betalen" : "De tijd om te betalen is voorbij"}
           </h2>
           <p className="m-0">
-            Er is niets afgeschreven{betaling.soort === "losse_les" ? " en je plek is weer vrijgegeven" : ""}. Je kunt het opnieuw proberen
+            Er is niets afgeschreven{betaling.soort !== "strippenkaart" ? " en je plek is weer vrijgegeven" : ""}. Je kunt het opnieuw proberen
             vanuit de agenda.
           </p>
           <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>

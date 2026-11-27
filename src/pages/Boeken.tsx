@@ -4,23 +4,28 @@ import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Ka
 import Agenda from "@/components/boeken/Agenda";
 import {
   BoekFout,
+  boekCursus,
   boekLosseLes,
   boekMetStrip,
   dagEnTijd,
+  dagKort,
   euro,
   haalAanbod,
   haalOverzicht,
   koopKaart,
   onthoudCode,
   onthoudenCode,
+  tijdvak,
   type Aanbod,
+  type Cursus,
+  type Doelgroep,
   type Kaartsoort,
   type Lesmoment,
   type Overzicht,
 } from "@/lib/boeken";
 import { useNoindex } from "@/lib/noindex";
 
-type Keuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort };
+type Keuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort } | { soort: "cursus"; cursus: Cursus };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,7 +47,11 @@ const Afrekenen = ({ keuze, onSluit }: { keuze: Keuze; onSluit: () => void }) =>
     setFout("");
     try {
       const { betaling_id } =
-        keuze.soort === "les" ? await boekLosseLes(keuze.les.id, naam, adres) : await koopKaart(keuze.kaart.id, naam, adres);
+        keuze.soort === "les"
+          ? await boekLosseLes(keuze.les.id, naam, adres)
+          : keuze.soort === "cursus"
+            ? await boekCursus(keuze.cursus.id, naam, adres)
+            : await koopKaart(keuze.kaart.id, naam, adres);
       navigeer(`/boeken/betalen/${betaling_id}`);
     } catch (err) {
       setBezig(false);
@@ -53,12 +62,17 @@ const Afrekenen = ({ keuze, onSluit }: { keuze: Keuze; onSluit: () => void }) =>
   return (
     <form onSubmit={verstuur} noValidate className={`${kaart} flex flex-col gap-4 border-2 border-magenta`} aria-labelledby="afrekenen-kop">
       <h2 id="afrekenen-kop" className="kop-h2">
-        {keuze.soort === "les" ? "Les boeken" : "Strippenkaart kopen"}
+        {keuze.soort === "les" ? "Les boeken" : keuze.soort === "cursus" ? "Cursus boeken" : "Strippenkaart kopen"}
       </h2>
       <p className="m-0">
         {keuze.soort === "les" ? (
           <>
             <strong>{keuze.les.les}</strong>, {dagEnTijd(keuze.les.begint_op)}. Je betaalt {euro(keuze.les.prijs_cent)}.
+          </>
+        ) : keuze.soort === "cursus" ? (
+          <>
+            <strong>{keuze.cursus.naam}</strong>, {keuze.cursus.lessen.length} lessen vanaf{" "}
+            {dagEnTijd(keuze.cursus.lessen[0])}. Je betaalt {euro(keuze.cursus.prijs_cent)} voor de hele cursus.
           </>
         ) : (
           <>
@@ -115,7 +129,12 @@ const Boeken = () => {
     laad();
   }, [laad]);
 
-  const strippen = (mijn?.kaarten ?? []).filter((k) => !k.verlopen).reduce((som, k) => som + k.saldo, 0);
+  // Een kaart geldt alleen voor lessen van de eigen doelgroep: de Kids Studio heeft een eigen strippenkaart.
+  const strippenVoor = (doelgroep: Doelgroep) =>
+    (mijn?.kaarten ?? []).filter((k) => !k.verlopen && k.doelgroep === doelgroep).reduce((som, k) => som + k.saldo, 0);
+  const strippen = strippenVoor("volwassenen");
+  const kidsStrippen = strippenVoor("kinderen");
+  const aantal = (n: number) => (n === 1 ? "1 strip" : `${n} strippen`);
   const geboekt = new Set((mijn?.boekingen ?? []).filter((b) => b.status === "geboekt").map((b) => b.lesmoment_id));
 
   const metStrip = async (les: Lesmoment) => {
@@ -147,7 +166,16 @@ const Boeken = () => {
       {mijn && !keuze && (
         <p className={`${kaart} m-0`}>
           Hoi {mijn.voornaam}, je hebt{" "}
-          <strong>{strippen === 1 ? "nog 1 strip" : strippen === 0 ? "geen strippen" : `nog ${strippen} strippen`}</strong>.
+          <strong>
+            {strippen + kidsStrippen === 0
+              ? "geen strippen"
+              : kidsStrippen === 0
+                ? `nog ${aantal(strippen)}`
+                : strippen === 0
+                  ? `nog ${aantal(kidsStrippen)} voor de Kids Studio`
+                  : `nog ${aantal(strippen)} en ${aantal(kidsStrippen)} voor de Kids Studio`}
+          </strong>
+          .
         </p>
       )}
 
@@ -170,9 +198,10 @@ const Boeken = () => {
                 actie={(les) => {
                   if (geboekt.has(les.id)) return <span className="font-semibold text-magenta">Je staat erbij</span>;
                   if (les.vrij === 0) return null;
+                  const kanMetStrip = !!mijn && les.strip_geldig && strippenVoor(les.doelgroep) > 0;
                   return (
                     <>
-                      {mijn && les.strip_geldig && strippen > 0 && (
+                      {kanMetStrip && (
                         <button type="button" disabled={bezig === les.id} onClick={() => metStrip(les)} className={knopPrimair}>
                           {bezig === les.id ? "Even geduld…" : "Boek met strip"}
                         </button>
@@ -180,7 +209,7 @@ const Boeken = () => {
                       <button
                         type="button"
                         onClick={() => kies({ soort: "les", les })}
-                        className={mijn && les.strip_geldig && strippen > 0 ? knopSecundair : knopPrimair}
+                        className={kanMetStrip ? knopSecundair : knopPrimair}
                       >
                         Losse les
                       </button>
@@ -191,13 +220,46 @@ const Boeken = () => {
             )}
           </section>
 
+          {aanbod && aanbod.cursussen.length > 0 && (
+            <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="cursussen-kop">
+              <div className="flex flex-col gap-1">
+                <h2 id="cursussen-kop" className="kop-h2">Cursussen</h2>
+                <p className="m-0 text-gedempt">
+                  Een cursus boek je als geheel. Je betaalt één keer en je plek staat in alle lessen vast.
+                </p>
+              </div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {aanbod.cursussen.map((c) => (
+                  <li key={c.id} className="flex flex-col gap-3 rounded-2xl border border-roze bg-creme p-4">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-aubergine">{c.naam}</span>
+                      <span className="text-gedempt">
+                        {c.lessen.length} lessen · {tijdvak(c.lessen[0], c.duur_minuten)} · {euro(c.prijs_cent)}
+                      </span>
+                      <span>{c.lessen.map((l) => dagKort(l)).join(", ")}</span>
+                      {c.toelichting && <span className="text-gedempt">{c.toelichting}</span>}
+                      <span className={c.vrij === 0 ? "text-[0.9375rem] font-semibold text-fout" : "text-[0.9375rem] font-semibold text-aubergine"}>
+                        {c.vrij === 0 ? "Vol" : c.vrij === 1 ? "Nog 1 plek" : `Nog ${c.vrij} plekken`}
+                      </span>
+                    </div>
+                    {c.vrij > 0 && (
+                      <button type="button" onClick={() => kies({ soort: "cursus", cursus: c })} className={`${knopPrimair} self-start`}>
+                        Boek de cursus
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {aanbod && aanbod.kaarten.length > 0 && (
             <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="kaarten-kop">
               <div className="flex flex-col gap-1">
                 <h2 id="kaarten-kop" className="kop-h2">Strippenkaarten</h2>
                 <p className="m-0 text-gedempt">
-                  Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk en niet geldig voor de
-                  Kids Studio.
+                  Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk. De Kids Studio heeft
+                  een eigen strippenkaart.
                 </p>
               </div>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -206,6 +268,7 @@ const Boeken = () => {
                     <div className="flex flex-col">
                       <span className="font-bold">{k.naam}</span>
                       <span className="text-gedempt">
+                        {k.doelgroep === "kinderen" ? "Alleen voor de Kids Studio · " : ""}
                         {euro(k.prijs_cent)} · {euro(Math.round(k.prijs_cent / k.strippen))} per les · {k.geldig_maanden} maanden geldig
                       </span>
                     </div>

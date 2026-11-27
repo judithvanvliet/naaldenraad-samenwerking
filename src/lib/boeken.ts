@@ -16,18 +16,33 @@ export type Lesmoment = {
   plekken: number;
 };
 
-export type Kaartsoort = { id: string; naam: string; strippen: number; prijs_cent: number; geldig_maanden: number };
+export type Doelgroep = "volwassenen" | "kinderen";
 
-export type Aanbod = { proefmodus: boolean; afzegtermijn_uren: number; kaarten: Kaartsoort[]; agenda: Lesmoment[] };
+export type Kaartsoort = { id: string; naam: string; doelgroep: Doelgroep; strippen: number; prijs_cent: number; geldig_maanden: number };
+
+/** Een vaste reeks lessen die je in één keer boekt en betaalt. */
+export type Cursus = {
+  id: string;
+  naam: string;
+  prijs_cent: number;
+  toelichting: string;
+  duur_minuten: number;
+  lessen: string[];
+  vrij: number;
+  plekken: number;
+};
+
+export type Aanbod = { proefmodus: boolean; afzegtermijn_uren: number; kaarten: Kaartsoort[]; cursussen: Cursus[]; agenda: Lesmoment[] };
 
 export type Betaling = {
   id: string;
-  soort: "losse_les" | "strippenkaart";
+  soort: "losse_les" | "strippenkaart" | "cursus";
   bedrag_cent: number;
   status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "terug_te_betalen";
   verloopt_op: string;
   omschrijving: string;
   les_begint_op: string | null;
+  aantal_lessen: number | null;
   proefmodus: boolean;
   toegangscode: string | null;
 };
@@ -35,6 +50,7 @@ export type Betaling = {
 export type MijnKaart = {
   id: string;
   naam: string;
+  doelgroep: Doelgroep;
   strippen_totaal: number;
   saldo: number;
   gekocht_op: string;
@@ -46,10 +62,12 @@ export type MijnBoeking = {
   id: string;
   lesmoment_id: string;
   les: string;
+  doelgroep: Doelgroep;
+  prijs_cent: number;
   begint_op: string;
   duur_minuten: number;
   status: "geboekt" | "afgezegd" | "te_laat_afgezegd" | "niet_gekomen" | "les_afgezegd";
-  betaalwijze: "strip" | "los";
+  betaalwijze: "strip" | "los" | "cursus";
   kosteloos_tot: string;
   kan_kosteloos: boolean;
   kan_afzeggen: boolean;
@@ -96,6 +114,8 @@ export const boekLosseLes = (lesmoment: string, voornaam: string, email: string)
   rpc<{ betaling_id: string }>("boek_losse_les", { p_lesmoment: lesmoment, p_voornaam: voornaam, p_email: email });
 export const koopKaart = (kaartsoort: string, voornaam: string, email: string) =>
   rpc<{ betaling_id: string }>("koop_strippenkaart", { p_kaartsoort: kaartsoort, p_voornaam: voornaam, p_email: email });
+export const boekCursus = (cursus: string, voornaam: string, email: string) =>
+  rpc<{ betaling_id: string }>("boek_cursus", { p_cursus: cursus, p_voornaam: voornaam, p_email: email });
 export const bekijkBetaling = (id: string) => rpc<Betaling>("betaling_bekijken", { p_betaling: id });
 export const rondProefbetalingAf = (id: string, uitkomst: "betaald" | "mislukt" | "afgebroken") =>
   rpc<{ status: Betaling["status"] }>("proef_betaling_afronden", { p_betaling: id, p_uitkomst: uitkomst });
