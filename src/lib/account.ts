@@ -40,7 +40,9 @@ export function schoon(e: string): string {
 
 /** Een veilige plek om na het inloggen naartoe te gaan: alleen paden binnen de eigen site. */
 export function veiligDoel(doel: string | null): string {
-  if (!doel || !doel.startsWith("/") || doel.startsWith("//")) return "/account";
+  // Alleen een pad op deze site: begint met één "/", daarna geen backslash, witruimte of tweede "/" vooraan.
+  // Browsers lezen "/\evil.nl" en "/<tab>/evil.nl" als "//evil.nl" (open redirect).
+  if (!doel || !/^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]*$/.test(doel)) return "/account";
   return doel;
 }
 

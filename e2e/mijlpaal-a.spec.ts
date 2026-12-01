@@ -137,6 +137,21 @@ test("Judith ziet de deelnemerslijst en de afdruk toont alleen voor- en achterna
   expect(tekst).not.toContain("Anna");
 });
 
+test("de terugverwijzing na inloggen blijft op de eigen site", async ({ page }) => {
+  for (const na of ["/\\example.org", "/\t/example.org", "//example.org", "https://example.org"]) {
+    await page.context().clearCookies();
+    await page.goto("/");
+    await page.evaluate(() => window.localStorage.clear());
+    await page.goto(`/inloggen?na=${encodeURIComponent(na)}`);
+    await page.getByLabel("E-mailadres").fill(ouderB.email);
+    await page.getByLabel("Wachtwoord", { exact: true }).fill(ouderB.wachtwoord);
+    await page.getByRole("button", { name: "Inloggen" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/inloggen"), { timeout: 10_000 }).catch(() => {});
+    expect(new URL(page.url()).hostname, `na=${JSON.stringify(na)}`).not.toContain("example.org");
+    expect(new URL(page.url()).pathname, `na=${JSON.stringify(na)}`).toBe("/account");
+  }
+});
+
 test("andere ouders en anonieme bezoekers zien geen gegevens van anderen", async () => {
   for (const tabel of ["profielen", "kinderen", "boekingen"]) {
     const anon = await rest(`${tabel}?select=*`);
