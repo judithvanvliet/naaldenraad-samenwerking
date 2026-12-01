@@ -20,6 +20,7 @@ const Kopbalk = () => (
       <nav aria-label="Hoofdmenu" className="flex flex-wrap items-center gap-x-6 gap-y-1 font-bold">
         <a href="#lessen" className={menuLink}>Lessen</a>
         <a href="#over" className={menuLink}>Over Judith</a>
+        <a href="/account" className={menuLink}>Inloggen</a>
         <a
           href="#aanmelden"
           className="inline-flex min-h-[44px] items-center rounded-full bg-magenta px-[1.1rem] text-white no-underline hover:bg-white hover:text-magenta focus-visible:outline-white"

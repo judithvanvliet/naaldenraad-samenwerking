@@ -6,6 +6,7 @@ import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
+import Rooster from "@/components/beheer/Rooster";
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
 
@@ -266,6 +267,7 @@ const Beheer = () => {
         )}
         {status === "beheerder" && (
           <>
+            <Rooster />
             <LesblokkenBeheer />
             <FotosBeheer />
             <Overzicht onUitloggen={uitloggen} />
