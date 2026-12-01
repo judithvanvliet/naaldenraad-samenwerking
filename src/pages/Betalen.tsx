@@ -112,13 +112,6 @@ const Betalen = () => {
         </section>
       )}
 
-      {betaling?.status === "terug_te_betalen" && (
-        <section role="status" className={`${kaart} flex flex-col gap-4`}>
-          <h2 className="kop-h2">Je krijgt je geld terug</h2>
-          <p className="m-0">Deze boeking gaat niet door. Het bedrag van {euro(betaling.bedrag_cent)} wordt teruggestort.</p>
-          <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>
-        </section>
-      )}
     </Kader>
   );
 };

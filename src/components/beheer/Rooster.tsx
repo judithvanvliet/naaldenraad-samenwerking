@@ -4,7 +4,7 @@ import { dag, tijd } from "@/lib/boeken";
 import { cn } from "@/lib/utils";
 
 // Rooster en deelnemerslijst in /beheer (demo boeken en betalen).
-// Lezen en de twee handelingen (niet gekomen, les afzeggen) lopen via functies in de database;
+// Lezen en de twee handelingen (niet gekomen, les verplaatsen) lopen via functies in de database;
 // een lesmoment toevoegen is een gewone insert die RLS alleen aan beheerders toestaat.
 
 type Deelnemer = { boeking_id: string; voornaam: string; email: string; status: string; betaalwijze: "strip" | "los" | "cursus" };
@@ -54,10 +54,20 @@ const Rooster = () => {
   const nietGekomen = (d: Deelnemer) =>
     doe(() => supabase.rpc("beheer_niet_gekomen", { p_boeking: d.boeking_id }), `${d.voornaam} staat op niet gekomen.`);
 
-  const lesAfzeggen = (m: Moment) => {
+  // Punt 10 (overleg 1 december): Judith zegt een les niet af maar plant hem opnieuw in, bij twee of minder aanmeldingen.
+  // De deelnemers verhuizen mee. Er wordt niets terugbetaald.
+  const [verplaats, setVerplaats] = useState({ datum: "", tijd: "" });
+  const lesVerplaatsen = (m: Moment) => {
+    if (!verplaats.datum || !verplaats.tijd) return setFout("Kies een nieuwe datum en tijd.");
+    const begint = new Date(`${verplaats.datum}T${verplaats.tijd}`);
+    if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
     const n = m.deelnemers.filter((d) => d.status === "geboekt").length;
-    if (!window.confirm(`${m.les} van ${dag(m.begint_op)} afzeggen? ${n === 0 ? "Er zijn geen boekingen." : `${n} ${n === 1 ? "deelnemer krijgt" : "deelnemers krijgen"} de strip of het lesgeld terug.`}`)) return;
-    return doe(() => supabase.rpc("beheer_les_afzeggen", { p_lesmoment: m.id }), `${m.les} van ${dag(m.begint_op)} is afgezegd.`);
+    if (!window.confirm(`${m.les} verplaatsen naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}? ${n === 0 ? "Er zijn geen boekingen." : `${n} ${n === 1 ? "deelnemer verhuist" : "deelnemers verhuizen"} mee. Bel ze even.`}`)) return;
+    setVerplaats({ datum: "", tijd: "" });
+    return doe(
+      () => supabase.rpc("beheer_les_verplaatsen", { p_lesmoment: m.id, p_nieuw_begint_op: begint.toISOString() }),
+      `${m.les} is verplaatst naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}.`,
+    );
   };
 
   const voegToe = (e: FormEvent) => {
@@ -128,10 +138,23 @@ const Rooster = () => {
                       </li>
                     ))}
                   </ul>
-                  {m.status === "gepland" && (
-                    <button type="button" disabled={bezig} onClick={() => lesAfzeggen(m)} className={`${knopKlein} self-start`}>
-                      Deze les afzeggen
-                    </button>
+                  {m.status === "gepland" && m.bezet <= 2 && (
+                    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-roze p-3">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`vp-datum-${m.id}`} className="font-bold">Nieuwe datum</label>
+                        <input id={`vp-datum-${m.id}`} type="date" value={verplaats.datum} onChange={(e) => setVerplaats({ ...verplaats, datum: e.target.value })} className="invoer" />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`vp-tijd-${m.id}`} className="font-bold">Nieuwe tijd</label>
+                        <input id={`vp-tijd-${m.id}`} type="time" step={1800} value={verplaats.tijd} onChange={(e) => setVerplaats({ ...verplaats, tijd: e.target.value })} className="invoer" />
+                      </div>
+                      <button type="button" disabled={bezig} onClick={() => lesVerplaatsen(m)} className={knopKlein}>
+                        Les verplaatsen
+                      </button>
+                    </div>
+                  )}
+                  {m.status === "gepland" && m.bezet > 2 && (
+                    <p className="m-0 text-gedempt">Deze les heeft meer dan twee aanmeldingen en gaat door.</p>
                   )}
                 </div>
               )}

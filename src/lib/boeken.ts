@@ -38,7 +38,7 @@ export type Betaling = {
   id: string;
   soort: "losse_les" | "strippenkaart" | "cursus";
   bedrag_cent: number;
-  status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "terug_te_betalen";
+  status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen";
   verloopt_op: string;
   omschrijving: string;
   les_begint_op: string | null;

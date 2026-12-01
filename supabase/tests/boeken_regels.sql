@@ -188,8 +188,8 @@ insert into t select 'bet_los_e', public.boek_losse_les('00000000-0000-0000-0000
 insert into t select 'bet_los_f', public.boek_losse_les('00000000-0000-0000-0000-0000000000b7', 'Fem', 'fem@example.test') ->> 'betaling_id';
 select public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_e')::uuid, 'betaald');
 select public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_f')::uuid, 'betaald');
-select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_d')::uuid, 'betaald') ->> 'status' = 'terug_te_betalen',
-  'te laat betaald voor een volle les: geen plek, geld terug');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_los_d')::uuid, 'betaald') ->> 'status' = 'verlopen',
+  'te laat betaald: de betaling telt als verlopen, er wordt niets teruggestort');
 reset role;
 select pg_temp.verwacht((select count(*) from public.boekingen where lesmoment_id = '00000000-0000-0000-0000-0000000000b7' and status = 'geboekt') = 2, 'de les is niet overboekt');
 
@@ -253,7 +253,7 @@ select set_config('request.jwt.claims', '{"email":"iemand@example.com","role":"a
 select pg_temp.verwacht((select count(*) from public.klanten) = 0, 'ingelogde niet-beheerder ziet geen klanten');
 select pg_temp.verwacht((select count(*) from public.boekingen) = 0, 'ingelogde niet-beheerder ziet geen boekingen');
 select pg_temp.verwacht_fout($q$select public.beheer_rooster()$q$, 'geen_beheerder', 'niet-beheerder krijgt het rooster niet');
-select pg_temp.verwacht_fout($q$select public.beheer_les_afzeggen('00000000-0000-0000-0000-0000000000b8')$q$, 'geen_beheerder', 'niet-beheerder zegt geen les af');
+select pg_temp.verwacht_fout($q$select public.beheer_les_verplaatsen('00000000-0000-0000-0000-0000000000b8', now() + interval '20 days')$q$, 'geen_beheerder', 'niet-beheerder verplaatst geen les');
 do $$ begin
   begin insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers) values ('00000000-0000-0000-0000-0000000000a1', now() + interval '40 days', 4);
     raise exception 'MISLUKT: niet-beheerder voegt lesmoment toe';
@@ -272,13 +272,26 @@ select pg_temp.verwacht(exists (select 1 from jsonb_array_elements(public.beheer
 select public.beheer_niet_gekomen((select waarde from t where naam = 'boeking_b4b')::uuid);
 select pg_temp.verwacht((select status from public.boekingen where id = (select waarde from t where naam = 'boeking_b4b')::uuid) = 'niet_gekomen', 'niet gekomen vastgelegd');
 select pg_temp.verwacht(privaat.is_beheerder(), 'beheerder herkend');
--- De docent zegt les b8 af: Anna krijgt haar strip terug.
-select pg_temp.verwacht(public.beheer_les_afzeggen('00000000-0000-0000-0000-0000000000b8') = 1, 'les afgezegd door de docent, één boeking geraakt');
+-- De docent verplaatst les b8 (één aanmelding): Anna verhuist mee en haar strip blijft gebruikt.
+insert into t select 'b8_oud', begint_op::text from public.lesmomenten where id = '00000000-0000-0000-0000-0000000000b8';
+select pg_temp.verwacht(public.beheer_les_verplaatsen('00000000-0000-0000-0000-0000000000b8',
+  date_trunc('hour', now()) + interval '45 days') = 1, 'les verplaatst door de docent, één deelnemer verhuist mee');
 reset role;
-select pg_temp.verwacht(privaat.saldo((select id from public.strippenkaarten where klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'actief')) = 2,
-  'niet gekomen kost de strip, afgezegd door de docent geeft de strip terug (saldo 2)');
-set local role anon;
-select pg_temp.verwacht_fout($q$select public.boek_losse_les('00000000-0000-0000-0000-0000000000b8', 'Gijs', 'gijs@example.test')$q$, 'les_afgezegd', 'een afgezegde les is niet te boeken');
+select pg_temp.verwacht((select begint_op from public.lesmomenten where id = '00000000-0000-0000-0000-0000000000b8') = date_trunc('hour', now()) + interval '45 days',
+  'de les staat op het nieuwe moment');
+select pg_temp.verwacht(exists (select 1 from public.boekingen where lesmoment_id = '00000000-0000-0000-0000-0000000000b8'
+  and klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'geboekt'), 'Anna staat nog geboekt op de verplaatste les');
+select pg_temp.verwacht(privaat.saldo((select id from public.strippenkaarten where klant_id = (select id from public.klanten where email = 'anna@example.test') and status = 'actief')) = 1,
+  'niet gekomen kost de strip, verplaatsen geeft geen strip terug (saldo 1)');
+select pg_temp.verwacht(not exists (select 1 from public.betalingen where status = 'terug_te_betalen'), 'er bestaat geen status terug te betalen meer');
+-- Een les met meer dan twee aanmeldingen gaat door en is niet te verplaatsen.
+insert into public.boekingen (lesmoment_id, klant_id, betaalwijze, status)
+  select '00000000-0000-0000-0000-0000000000b8', id, 'los', 'geboekt' from public.klanten
+  where email in ('eva@example.test', 'fem@example.test');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"test-beheerder@example.test","role":"authenticated"}', true);
+select pg_temp.verwacht_fout($q$select public.beheer_les_verplaatsen('00000000-0000-0000-0000-0000000000b8', now() + interval '50 days')$q$,
+  'te_veel_aanmeldingen', 'les met drie aanmeldingen verplaatsen geweigerd');
 reset role;
 
 -- Boekhouding van de strippen: het saldo is nooit negatief en nooit hoger dan de kaart.
@@ -337,8 +350,8 @@ update public.betalingen set verloopt_op = now() - interval '1 minute' where id 
 set local role anon;
 insert into t select 'bet_c4', public.boek_cursus('00000000-0000-0000-0000-0000000000d2', 'Lot', 'lot@example.test') ->> 'betaling_id';
 select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_c4')::uuid, 'betaald') ->> 'status' = 'betaald', 'na een verlopen termijn boekt een ander de vrijgekomen cursusplek');
-select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_c3')::uuid, 'betaald') ->> 'status' = 'terug_te_betalen',
-  'te laat betaald voor een volle cursus: geen plek, geld terug');
+select pg_temp.verwacht(public.proef_betaling_afronden((select waarde from t where naam = 'bet_c3')::uuid, 'betaald') ->> 'status' = 'verlopen',
+  'te laat betaald voor een cursus: de betaling telt als verlopen');
 reset role;
 select pg_temp.verwacht((select count(*) from public.boekingen where lesmoment_id = '00000000-0000-0000-0000-0000000000e4' and status = 'geboekt') = 1, 'de kleine cursus is niet overboekt');
 
