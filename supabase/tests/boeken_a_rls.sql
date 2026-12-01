@@ -33,6 +33,9 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- Startsituatie: twee ouders, een beheerder, een Kids-proefworkshop met 6 plekken
 -- ---------------------------------------------------------------------------------------------
+-- Leeg rooster binnen deze transactie, zodat proefdata in de lokale database de tellingen niet verstoort.
+delete from public.boekingen;
+delete from public.lesmomenten;
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'ouder.a@example.com', now(), '{"voornaam":"Anna","achternaam":"Proef","telefoon":"06 1234 5678"}'),
@@ -57,7 +60,7 @@ select pg_temp.verwacht((select laatste_inlog from public.profielen where id = '
   'inloggen zet laatste_inlog');
 
 insert into public.lessoorten (id, naam, doelgroep, duur_minuten, max_deelnemers)
-  values ('e0000000-0000-4000-8000-000000000001', 'Kids-proefworkshop', 'kinderen', 90, 6);
+  values ('e0000000-0000-4000-8000-000000000001', 'RLS-test Kids', 'kinderen', 90, 6);
 insert into public.lesmomenten (id, lessoort_id, begint_op, capaciteit, status)
   values ('f0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001',
           date_trunc('day', now()) + interval '14 days' + interval '14 hours', 6, 'open'),
