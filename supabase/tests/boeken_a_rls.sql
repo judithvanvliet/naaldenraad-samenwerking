@@ -36,6 +36,8 @@ end $$;
 -- Leeg rooster binnen deze transactie, zodat proefdata in de lokale database de tellingen niet verstoort.
 delete from public.boekingen;
 delete from public.lesmomenten;
+delete from public.kinderen;
+delete from public.profielen;
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'ouder.a@example.com', now(), '{"voornaam":"Anna","achternaam":"Proef","telefoon":"06 1234 5678"}'),
