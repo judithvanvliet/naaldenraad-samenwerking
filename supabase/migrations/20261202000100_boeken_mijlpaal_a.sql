@@ -406,3 +406,23 @@ revoke all on function public.aanbod(uuid) from public;
 grant execute on function public.aanbod(uuid) to anon, authenticated;
 revoke all on function public.beheer_rooster() from public, anon;
 grant execute on function public.beheer_rooster() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Beheerder alleen met een bevestigd account (tegenlezing 1 december). Nu iedereen kan registreren,
+-- mag de e-mailclaim in de JWT niet alleen beslissen: het adres moet bij een bevestigd account horen.
+-- ---------------------------------------------------------------------------------------------
+create or replace function privaat.is_beheerder()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from auth.users u
+    join public.beheerders b on b.email = lower(u.email)
+    where u.id = auth.uid()
+      and u.email_confirmed_at is not null
+  );
+$$;

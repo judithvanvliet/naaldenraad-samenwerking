@@ -57,6 +57,18 @@ select pg_temp.faalt($q$insert into auth.users (id, instance_id, aud, role, emai
    'fout@example.com', '{"voornaam":"Fout","achternaam":"Nummer","telefoon":"abc"}')$q$, '23514',
   'registratie met ongeldig telefoonnummer wordt geweigerd');
 
+-- Een adres op de beheerderslijst geeft alleen rechten met een bevestigd account (tegenlezing 1 december).
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data) values
+  ('c9000000-0000-4000-8000-000000000009', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'onbevestigd-beheer@example.com', '{}');
+insert into public.beheerders (email) values ('onbevestigd-beheer@example.com');
+select pg_temp.als('c9000000-0000-4000-8000-000000000009');
+select pg_temp.verwacht(not privaat.is_beheerder(), 'onbevestigd account met beheerdersadres is geen beheerder');
+select pg_temp.faalt($q$select public.beheer_rooster()$q$, 'geen_beheerder', 'onbevestigd beheerdersadres krijgt het rooster niet');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","email":"beheer@example.com","role":"authenticated"}', true);
+select pg_temp.verwacht(not privaat.is_beheerder(), 'een e-mailclaim zonder bijpassend account geeft geen beheerrechten');
+reset role;
+
 update auth.users set last_sign_in_at = now() where id = 'a0000000-0000-4000-8000-000000000001';
 select pg_temp.verwacht((select laatste_inlog from public.profielen where id = 'a0000000-0000-4000-8000-000000000001') is not null,
   'inloggen zet laatste_inlog');

@@ -3,6 +3,8 @@
 -- Elke regel "OK ..." is een geslaagde controle; een fout stopt het script.
 begin;
 
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
+  ('e1000000-0000-4000-8000-0000000000be', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rls-test-beheerder@example.com', now());
 insert into public.beheerders (email) values ('rls-test-beheerder@example.com');
 update public.lesblokken set zichtbaar = false where titel = 'Upcycling';
 
@@ -46,7 +48,7 @@ reset role;
 
 -- beheerder
 set local role authenticated;
-select set_config('request.jwt.claims', '{"email":"rls-test-beheerder@example.com","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"e1000000-0000-4000-8000-0000000000be","email":"rls-test-beheerder@example.com","role":"authenticated"}', true);
 select pg_temp.verwacht((select count(*) from public.lesblokken) = 4, 'beheerder ziet ook uitgezette blokken (4)');
 select public.wissel_lesblokken(
   (select id from public.lesblokken where volgorde = 1),
