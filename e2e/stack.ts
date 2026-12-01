@@ -62,12 +62,19 @@ export async function rest(pad: string, token?: string, init: RequestInit = {}) 
   });
 }
 
-export async function tokenVoor(email: string, wachtwoord: string): Promise<string> {
-  const res = await fetch(`${stack.API_URL}/auth/v1/token?grant_type=password`, {
+/** Openbaar testtoken van Cloudflare; slaagt alleen met de testsecret in de lokale config. */
+export const TEST_CAPTCHA = "XXXX.DUMMY.TOKEN.XXXX";
+
+export function inlogApi(email: string, wachtwoord: string, captcha: string | null = TEST_CAPTCHA) {
+  return fetch(`${stack.API_URL}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: stack.ANON_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: wachtwoord }),
+    body: JSON.stringify({ email, password: wachtwoord, ...(captcha ? { gotrue_meta_security: { captcha_token: captcha } } : {}) }),
   });
+}
+
+export async function tokenVoor(email: string, wachtwoord: string): Promise<string> {
+  const res = await inlogApi(email, wachtwoord);
   if (!res.ok) throw new Error(`Inloggen mislukt: ${res.status}`);
   return ((await res.json()) as { access_token: string }).access_token;
 }

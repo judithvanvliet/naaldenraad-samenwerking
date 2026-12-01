@@ -16,5 +16,12 @@ export default defineConfig({
   projects: [{ name: "desktop", use: { ...devices["Desktop Chrome"] } }],
   webServer: process.env.E2E_BASIS
     ? undefined
-    : { command: "npm run dev -- --port 8092 --strictPort", url: "http://localhost:8092", reuseExistingServer: true, timeout: 60_000 },
+    : {
+        command: "npm run dev -- --port 8092 --strictPort",
+        url: "http://localhost:8092",
+        reuseExistingServer: false,
+        timeout: 60_000,
+        // Openbare testsitekey van Cloudflare (slaagt altijd), past bij de lokale captcha in supabase/config.toml.
+        env: { VITE_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" },
+      },
 });

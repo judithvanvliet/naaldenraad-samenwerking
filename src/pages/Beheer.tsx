@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +7,8 @@ import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Rooster from "@/components/beheer/Rooster";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/config";
 
 type Status = "laden" | "uit" | "geenToegang" | "beheerder";
 
@@ -26,6 +28,10 @@ const Inlogscherm = () => {
   const [bezig, setBezig] = useState(false);
   const [verstuurd, setVerstuurd] = useState(false);
   const [fout, setFout] = useState("");
+  // Spamcontrole: Supabase-auth weigert inloggen zonder token zodra de captcha in het project aanstaat.
+  const [token, setToken] = useState<string | null>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
+  const wachtOpToken = () => (TURNSTILE_SITE_KEY && !token ? (setFout("Even geduld, de controle tegen spam is nog bezig."), true) : false);
 
   const wissel = () => {
     setMetLink((m) => !m);
@@ -37,10 +43,12 @@ const Inlogscherm = () => {
     const adres = email.trim().toLowerCase();
     if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
     if (!wachtwoord) return setFout("Vul je wachtwoord in.");
+    if (wachtOpToken()) return;
     setBezig(true);
     setFout("");
-    const { error } = await supabase.auth.signInWithPassword({ email: adres, password: wachtwoord });
+    const { error } = await supabase.auth.signInWithPassword({ email: adres, password: wachtwoord, options: { captchaToken: token ?? undefined } });
     setBezig(false);
+    turnstile.current?.reset();
     if (!error) return; // onAuthStateChange in Beheer neemt het over
     if (error.status === 429) return setFout("Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
     setFout("E-mailadres of wachtwoord klopt niet. Nog geen wachtwoord? Log in met een inloglink en stel er een in.");
@@ -50,13 +58,15 @@ const Inlogscherm = () => {
     e.preventDefault();
     const adres = email.trim().toLowerCase();
     if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    if (wachtOpToken()) return;
     setBezig(true);
     setFout("");
     const { error } = await supabase.auth.signInWithOtp({
       email: adres,
-      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/beheer` },
+      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/beheer`, captchaToken: token ?? undefined },
     });
     setBezig(false);
+    turnstile.current?.reset();
     // Bij een onbekend adres geeft Supabase een fout; we tonen dezelfde melding, zodat niet te zien is wie toegang heeft.
     if (error && error.status === 429) return setFout("Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
     setVerstuurd(true);
@@ -93,6 +103,9 @@ const Inlogscherm = () => {
             className="invoer"
           />
         </div>
+      )}
+      {TURNSTILE_SITE_KEY && (
+        <Turnstile ref={turnstile} siteKey={TURNSTILE_SITE_KEY} onToken={setToken} onFout={() => setFout("De controle tegen spam lukte niet. Ververs de pagina.")} />
       )}
       <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
       <button type="submit" disabled={bezig} className="knop-primair cursor-pointer border-0 disabled:opacity-70">

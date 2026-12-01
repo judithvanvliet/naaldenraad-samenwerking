@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { linkUitMail, maakAccount, rest, sql, stack, testWachtwoord, tokenVoor, uniek } from "./stack";
+import { inlogApi, linkUitMail, maakAccount, rest, sql, stack, testWachtwoord, tokenVoor, uniek } from "./stack";
 
 // Mijlpaal A, de criteria uit de opdracht als scenario's. Alleen tegen de lokale stack met proefdata.
 test.describe.configure({ mode: "serial" });
@@ -29,12 +29,20 @@ test.beforeAll(async () => {
   sql(`insert into public.beheerders (email) values ('${beheerder.email}');`);
 });
 
+/** Wacht tot Turnstile een token heeft gegeven (alleen als de widget op de pagina staat). */
+async function wachtOpCaptcha(page: Page) {
+  const veld = page.locator('input[name="cf-turnstile-response"]');
+  await page.waitForTimeout(200);
+  if (await veld.count()) await expect(veld.first()).toHaveValue(/.+/, { timeout: 15_000 });
+}
+
 const vrij = () => Number(sql(`select capaciteit - privaat.bezet(id) from public.lesmomenten where id = '${moment}'`));
 
 async function logIn(page: Page, wie: { email: string; wachtwoord: string }, na: string) {
   await page.goto(`/inloggen?na=${encodeURIComponent(na)}`);
   await page.getByLabel("E-mailadres").fill(wie.email);
   await page.getByLabel("Wachtwoord", { exact: true }).fill(wie.wachtwoord);
+  await wachtOpCaptcha(page);
   await page.getByRole("button", { name: "Inloggen" }).click();
   await page.waitForURL(`**${na}`);
 }
@@ -55,6 +63,7 @@ test("ouder registreert via de route home → lestype → data en boekt twee kin
   await page.getByLabel("Wachtwoord", { exact: true }).fill(ouderA.wachtwoord);
   await page.getByLabel("Herhaal wachtwoord").fill(ouderA.wachtwoord);
   await page.getByLabel(/privacyverklaring/).check();
+  await wachtOpCaptcha(page);
   await page.getByRole("button", { name: "Account aanmaken" }).click();
   await expect(page.getByRole("heading", { name: "Kijk in je mailbox" })).toBeVisible();
 
@@ -121,6 +130,7 @@ test("Judith ziet de deelnemerslijst en de afdruk toont alleen voor- en achterna
   await page.goto("/beheer");
   await page.getByLabel("E-mailadres").fill(beheerder.email);
   await page.getByLabel("Wachtwoord").fill(beheerder.wachtwoord);
+  await wachtOpCaptcha(page);
   await page.getByRole("button", { name: "Inloggen", exact: true }).click();
   const les = page.getByRole("listitem").filter({ hasText: "Kids-proefworkshop" }).filter({ hasText: "23 december" });
   const tabel = les.getByRole("table");
@@ -145,11 +155,19 @@ test("de terugverwijzing na inloggen blijft op de eigen site", async ({ page }) 
     await page.goto(`/inloggen?na=${encodeURIComponent(na)}`);
     await page.getByLabel("E-mailadres").fill(ouderB.email);
     await page.getByLabel("Wachtwoord", { exact: true }).fill(ouderB.wachtwoord);
+    await wachtOpCaptcha(page);
     await page.getByRole("button", { name: "Inloggen" }).click();
     await page.waitForURL((u) => !u.pathname.startsWith("/inloggen"), { timeout: 10_000 }).catch(() => {});
     expect(new URL(page.url()).hostname, `na=${JSON.stringify(na)}`).not.toContain("example.org");
     expect(new URL(page.url()).pathname, `na=${JSON.stringify(na)}`).toBe("/account");
   }
+});
+
+test("inloggen zonder spamcontrole wordt door de server geweigerd", async () => {
+  const zonder = await inlogApi(ouderB.email, ouderB.wachtwoord, null);
+  expect(zonder.status).toBe(400);
+  expect(await zonder.text()).toMatch(/captcha/i);
+  expect((await inlogApi(ouderB.email, ouderB.wachtwoord)).status).toBe(200);
 });
 
 test("andere ouders en anonieme bezoekers zien geen gegevens van anderen", async () => {
