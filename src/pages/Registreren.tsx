@@ -8,6 +8,7 @@ import {
   ALGEMENE_FOUT, EMAIL_RE, MIN_WACHTWOORD, TE_VAAK, TELEFOON_RE, controleerWachtwoord, isTeVaak, kaart, schoon, veiligDoel,
 } from "@/lib/account";
 import { onthoudDoel } from "@/lib/doel";
+import { PRIVACY_VERSIE } from "@/lib/privacy";
 
 const Registreren = () => {
   const [params] = useSearchParams();
@@ -46,7 +47,7 @@ const Registreren = () => {
       email,
       password: v.wachtwoord,
       options: {
-        data: { voornaam, achternaam, telefoon },
+        data: { voornaam, achternaam, telefoon, privacy_versie: PRIVACY_VERSIE },
         emailRedirectTo: `${window.location.origin}/account`,
         captchaToken: token ?? undefined,
       },

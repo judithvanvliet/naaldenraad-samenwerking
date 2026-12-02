@@ -40,9 +40,9 @@ delete from public.kinderen;
 delete from public.profielen;
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-   'ouder.a@example.com', now(), '{"voornaam":"Anna","achternaam":"Proef","telefoon":"06 1234 5678"}'),
+   'ouder.a@example.com', now(), '{"voornaam":"Anna","achternaam":"Proef","telefoon":"06 1234 5678","privacy_versie":"test"}'),
   ('b0000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-   'ouder.b@example.com', now(), '{"voornaam":"Bram","achternaam":"Test","telefoon":"0612345679"}'),
+   'ouder.b@example.com', now(), '{"voornaam":"Bram","achternaam":"Test","telefoon":"0612345679","privacy_versie":"test"}'),
   ('c0000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'beheer@example.com', now(), '{}');
 insert into public.beheerders (email) values ('beheer@example.com');
@@ -54,7 +54,7 @@ select pg_temp.verwacht(not exists (select 1 from public.profielen where id = 'c
   'account zonder ouderprofiel (beheerder) krijgt geen profiel');
 select pg_temp.faalt($q$insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data) values
   ('d0000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-   'fout@example.com', '{"voornaam":"Fout","achternaam":"Nummer","telefoon":"abc"}')$q$, '23514',
+   'fout@example.com', '{"voornaam":"Fout","achternaam":"Nummer","telefoon":"abc","privacy_versie":"test"}')$q$, '23514',
   'registratie met ongeldig telefoonnummer wordt geweigerd');
 
 -- Een adres op de beheerderslijst geeft alleen rechten met een bevestigd account (tegenlezing 1 december).

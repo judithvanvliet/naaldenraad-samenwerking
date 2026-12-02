@@ -1,6 +1,7 @@
 -- Terugdraaien van migratie 20261202000100_boeken_mijlpaal_a. Staat bewust buiten supabase/migrations.
 -- Alleen gebruiken als mijlpaal A van productie af moet. Verwijdert alle accounts-, kinder- en boekingsgegevens:
 -- maak eerst een export (scripts/backup/export.sh).
+-- Is 20261203000100 (privacyakkoord en opruimtaak) al toegepast? Draai dan eerst 20261203000100_privacy_akkoord_en_opruimen_down.sql.
 -- Eerst de triggers op auth.users, anders faalt daarna elke registratie en elke login (ook die van de beheerder).
 begin;
 

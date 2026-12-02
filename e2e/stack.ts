@@ -33,7 +33,7 @@ export async function maakAccount(email: string, wachtwoord: string, meta: Recor
   const res = await fetch(`${stack.API_URL}/auth/v1/admin/users`, {
     method: "POST",
     headers: { apikey: stack.SERVICE_ROLE_KEY, Authorization: `Bearer ${stack.SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: wachtwoord, email_confirm: true, user_metadata: meta }),
+    body: JSON.stringify({ email, password: wachtwoord, email_confirm: true, user_metadata: meta.voornaam ? { privacy_versie: "e2e", ...meta } : meta }),
   });
   if (!res.ok) throw new Error(`Account aanmaken mislukt: ${res.status}`);
   return ((await res.json()) as { id: string }).id;

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { BEDRIJF } from "@/lib/inhoud";
+import { PRIVACY_VERSIE } from "@/lib/privacy";
 
 const h2 = "m-0 mt-6 font-kop text-2xl font-medium text-magenta";
 
@@ -23,7 +24,7 @@ const Privacy = () => {
         <Link to="/" className="inline-flex min-h-[44px] items-center self-start font-semibold">← Terug naar de site</Link>
 
         <h1 className="m-0 font-kop text-4xl font-medium text-magenta">Privacyverklaring</h1>
-        <p className="m-0 text-gedempt">Versie: 14 november 2026</p>
+        <p className="m-0 text-gedempt">Versie: {PRIVACY_VERSIE}</p>
 
         <p className="m-0">
           {BEDRIJF.naam} is de naaipraktijk van {BEDRIJF.eigenaar} in Noordwijk. In deze verklaring lees je welke gegevens ik

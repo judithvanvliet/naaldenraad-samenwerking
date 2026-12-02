@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PRIVACY_VERSIE } from "../src/lib/privacy";
 import { inlogApi, linkUitMail, maakAccount, rest, sql, stack, testWachtwoord, tokenVoor, uniek } from "./stack";
 
 // Mijlpaal A, de criteria uit de opdracht als scenario's. Alleen tegen de lokale stack met proefdata.
@@ -66,6 +67,9 @@ test("ouder registreert via de route home → lestype → data en boekt twee kin
   await wachtOpCaptcha(page);
   await page.getByRole("button", { name: "Account aanmaken" }).click();
   await expect(page.getByRole("heading", { name: "Kijk in je mailbox" })).toBeVisible();
+  // Het vinkje wordt vastgelegd met de versie die op /privacy staat.
+  expect(sql(`select p.privacy_versie from public.profielen p join auth.users u on u.id = p.id where u.email = '${ouderA.email}'`))
+    .toBe(PRIVACY_VERSIE);
 
   await page.goto(await linkUitMail(ouderA.email, "verify"));
   await page.waitForURL(`**/boeken/${moment}`);
