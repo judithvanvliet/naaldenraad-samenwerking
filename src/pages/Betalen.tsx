@@ -4,14 +4,19 @@ import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Ka
 import { BoekFout, bekijkBetaling, dagEnTijd, euro, isCode, onthoudCode, rondProefbetalingAf, tijd, type Betaling } from "@/lib/boeken";
 import { useNoindex } from "@/lib/noindex";
 
-// Nagebootst betaalscherm. Bij een echte betaaldienst gaat de bezoeker hier naar de pagina van die dienst
-// en komt daarna terug op dit adres; de uitkomst meldt de betaaldienst dan zelf aan de server.
+// Hier komt de bezoeker terug van Mollie. De terugkeer zegt niets over de uitkomst: die meldt Mollie zelf aan de
+// server (mollie-webhook). Staat de betaling nog open, dan vragen we de status een paar minuten opnieuw op.
+// In proefmodus (alleen lokaal) is dit een nagebootst betaalscherm met knoppen voor de uitkomst.
+const WACHT_MS = 3000;
+const WACHT_POGINGEN = 40; // ongeveer twee minuten
+
 const Betalen = () => {
   useNoindex("Betalen – Naald&Raad");
   const { id } = useParams();
   const [betaling, setBetaling] = useState<Betaling | null>(null);
   const [fout, setFout] = useState("");
   const [bezig, setBezig] = useState(false);
+  const [pogingen, setPogingen] = useState(0);
 
   const laad = useCallback(async () => {
     if (!isCode(id)) return setFout("Deze betaling bestaat niet.");
@@ -27,6 +32,17 @@ const Betalen = () => {
   useEffect(() => {
     laad();
   }, [laad]);
+
+  // Wachten op de melding van Mollie: opnieuw opvragen zolang de betaling openstaat, met een grens.
+  const wacht = betaling?.status === "open" && !betaling.proefmodus;
+  useEffect(() => {
+    if (!wacht || pogingen >= WACHT_POGINGEN) return;
+    const t = window.setTimeout(async () => {
+      await laad();
+      setPogingen((n) => n + 1);
+    }, WACHT_MS);
+    return () => window.clearTimeout(t);
+  }, [wacht, pogingen, laad]);
 
   const rondAf = async (uitkomst: "betaald" | "mislukt" | "afgebroken") => {
     if (!betaling) return;
@@ -73,7 +89,22 @@ const Betalen = () => {
               </div>
             </div>
           ) : (
-            <p className="m-0 font-semibold">Online betalen staat nog niet open.</p>
+            <div role="status" className="flex flex-col gap-3">
+              {pogingen < WACHT_POGINGEN ? (
+                <p className="m-0 font-semibold">We wachten op de bevestiging van je betaling. Dat duurt meestal een paar seconden.</p>
+              ) : (
+                <p className="m-0 font-semibold">
+                  De bevestiging is er nog niet. Heb je al betaald, dan krijg je een mail zodra die binnen is en hoef je niets te doen.
+                </p>
+              )}
+              {betaling.checkout_url && (
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={() => window.location.assign(betaling.checkout_url!)} className={knopSecundair}>
+                    Verder met betalen
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </section>
       )}
@@ -122,7 +153,14 @@ const Betalen = () => {
           <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>
         </section>
       )}
-
+      {betaling?.status === "teruggeboekt" && (
+        <section role="status" className={`${kaart} flex flex-col gap-4`}>
+          <h2 className="kop-h2">Deze betaling is teruggeboekt</h2>
+          <p className="m-0">
+            Het bedrag van {euro(betaling.bedrag_cent)} is via je bank teruggedraaid. Heb je vragen, neem dan contact op met Judith.
+          </p>
+        </section>
+      )}
     </Kader>
   );
 };

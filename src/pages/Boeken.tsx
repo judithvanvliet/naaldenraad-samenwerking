@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import {
   BoekFout,
   boekCursus,
@@ -15,6 +17,7 @@ import {
   koopKaart,
   onthoudCode,
   onthoudenCode,
+  startBetaling,
   tijdvak,
   type Aanbod,
   type Cursus,
@@ -29,13 +32,19 @@ type Keuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartso
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Naam en e-mailadres vragen, daarna door naar het betaalscherm. */
-const Afrekenen = ({ keuze, onSluit }: { keuze: Keuze; onSluit: () => void }) => {
+/**
+ * Naam en e-mailadres vragen, daarna door naar Mollie.
+ * In proefmodus (alleen lokaal) gaat het via de oude route naar het nagebootste betaalscherm.
+ */
+const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: Keuze; proefmodus: boolean; onSluit: () => void }) => {
   const navigeer = useNavigate();
   const [voornaam, setVoornaam] = useState("");
   const [email, setEmail] = useState("");
+  const [honing, setHoning] = useState("");
+  const [token, setToken] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const verstuur = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,8 +52,23 @@ const Afrekenen = ({ keuze, onSluit }: { keuze: Keuze; onSluit: () => void }) =>
     const adres = email.trim().toLowerCase();
     if (!naam) return setFout("Vul je voornaam in.");
     if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    if (!proefmodus && !token) return setFout("We controleren nog even of je geen robot bent. Probeer het zo nog eens.");
     setBezig(true);
     setFout("");
+    if (!proefmodus) {
+      try {
+        const soort = keuze.soort === "les" ? "losse_les" : keuze.soort === "cursus" ? "cursus" : "strippenkaart";
+        const id = keuze.soort === "les" ? keuze.les.id : keuze.soort === "cursus" ? keuze.cursus.id : keuze.kaart.id;
+        const { checkout_url } = await startBetaling({ soort, id, voornaam: naam, email: adres, token: token!, website: honing });
+        // Naar Mollie. Na het betalen stuurt Mollie de bezoeker terug naar /boeken/betalen/<id>.
+        window.location.assign(checkout_url);
+      } catch (err) {
+        setBezig(false);
+        turnstileRef.current?.reset(); // een token geldt maar één keer
+        setFout(err instanceof BoekFout ? err.message : "Er ging iets mis. Probeer het zo nog een keer.");
+      }
+      return;
+    }
     try {
       const { betaling_id } =
         keuze.soort === "les"
@@ -90,6 +114,12 @@ const Afrekenen = ({ keuze, onSluit }: { keuze: Keuze; onSluit: () => void }) =>
         <input id="boek-mail" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
         <span className="text-[0.9375rem] text-gedempt">Op dit adres staan straks je lessen en je strippen.</span>
       </div>
+      {/* Honeypot: onzichtbaar voor mensen, bots vullen het in. */}
+      <div className="sr-only-veld" aria-hidden="true">
+        <label htmlFor="boek-website">Website (niet invullen)</label>
+        <input id="boek-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honing} onChange={(e) => setHoning(e.target.value)} />
+      </div>
+      {!proefmodus && <Turnstile ref={turnstileRef} siteKey={TURNSTILE_SITE_KEY} onToken={setToken} onFout={() => setToken(null)} />}
       <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={bezig} className={knopPrimair}>{bezig ? "Even geduld…" : "Naar betalen"}</button>
@@ -161,7 +191,7 @@ const Boeken = () => {
 
   return (
     <Kader titel="Lessen boeken" proef={aanbod?.proefmodus ?? false}>
-      {keuze && <Afrekenen keuze={keuze} onSluit={() => setKeuze(null)} />}
+      {keuze && <Afrekenen keuze={keuze} proefmodus={aanbod?.proefmodus ?? false} onSluit={() => setKeuze(null)} />}
 
       {mijn && !keuze && (
         <p className={`${kaart} m-0`}>

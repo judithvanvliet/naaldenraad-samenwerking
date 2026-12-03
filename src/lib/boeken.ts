@@ -1,4 +1,4 @@
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
+import { BETALING_START_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 
 // Boeken en betalen (demo). Bezoekers praten alleen met functies in de database; die dwingen de spelregels af.
 // Kale fetch in plaats van supabase-js, net als bij de lesblokken: de bibliotheek blijft in /beheer.
@@ -118,6 +118,41 @@ export const koopKaart = (kaartsoort: string, voornaam: string, email: string) =
   rpc<{ betaling_id: string }>("koop_strippenkaart", { p_kaartsoort: kaartsoort, p_voornaam: voornaam, p_email: email });
 export const boekCursus = (cursus: string, voornaam: string, email: string) =>
   rpc<{ betaling_id: string }>("boek_cursus", { p_cursus: cursus, p_voornaam: voornaam, p_email: email });
+/** Soort aankoop zoals de Edge Function betaling-starten die kent. */
+export type BetaalSoort = "losse_les" | "strippenkaart" | "cursus";
+
+/**
+ * Boeken en meteen een betaling bij Mollie aanmaken, via de Edge Function betaling-starten.
+ * Het bedrag bepaalt de server; de browser stuurt alleen wat er gekozen is.
+ * Elke fout komt terug als BoekFout met een zin voor de bezoeker.
+ */
+export async function startBetaling(invoer: {
+  soort: BetaalSoort;
+  id: string;
+  voornaam: string;
+  email: string;
+  token: string;
+  website: string;
+}): Promise<{ betaling_id: string; checkout_url: string }> {
+  let res: Response;
+  try {
+    res = await fetch(BETALING_START_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify(invoer),
+    });
+  } catch {
+    throw new BoekFout("netwerk", "Geen verbinding. Kijk of je internet hebt en probeer het opnieuw.");
+  }
+  const body = (await res.json().catch(() => null)) as
+    | { ok?: boolean; betaling_id?: string; checkout_url?: string; code?: string; fout?: string }
+    | null;
+  if (res.ok && body?.ok && body.betaling_id && body.checkout_url?.startsWith("https://")) {
+    return { betaling_id: body.betaling_id, checkout_url: body.checkout_url };
+  }
+  throw new BoekFout(body?.code ?? `http_${res.status}`, body?.fout ?? ALGEMEEN);
+}
+
 export const bekijkBetaling = (id: string) => rpc<Betaling>("betaling_bekijken", { p_betaling: id });
 export const rondProefbetalingAf = (id: string, uitkomst: "betaald" | "mislukt" | "afgebroken") =>
   rpc<{ status: Betaling["status"] }>("proef_betaling_afronden", { p_betaling: id, p_uitkomst: uitkomst });
