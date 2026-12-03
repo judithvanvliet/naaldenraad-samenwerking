@@ -14,6 +14,8 @@ const beheerder = { email: `e2e-beheer-${run}@example.com`, wachtwoord: testWach
 test.beforeAll(async () => {
   // Vorige e2e-runs opruimen.
   sql(`
+    delete from public.boekingen where klant_id in (select id from public.klanten where email like 'e2e-%@example.com');
+    delete from public.klanten where email like 'e2e-%@example.com';
     delete from auth.users where email like 'e2e-%@example.com';
     delete from public.beheerders where email like 'e2e-%@example.com';`);
   await maakAccount(ouderB.email, ouderB.wachtwoord, { voornaam: "Bram", achternaam: "Ander", telefoon: "0687654321" });
@@ -75,6 +77,42 @@ test("tweede ouder logt in en voegt een kind toe", async ({ page }) => {
   await expect(page.getByText("Bo is toegevoegd.")).toBeVisible();
 });
 
+test("ouder meldt twee kinderen aan voor de gratis workshop en meldt er een af", async ({ page }) => {
+  // Uitgelogd: de agenda stuurt naar inloggen en weer terug.
+  await page.goto("/boeken");
+  const workshop = page.getByRole("listitem").filter({ hasText: "Proefworkshop kinderen" }).filter({ hasText: "10:00 – 11:00" }).last(); // de les zelf, niet de dag eromheen
+  await expect(workshop).toContainText("Gratis");
+  await workshop.getByRole("button", { name: "Kinderen aanmelden" }).click();
+  await expect(page.getByRole("link", { name: "Inloggen" }).last()).toHaveAttribute("href", "/inloggen?na=%2Fboeken");
+
+  await logIn(page, ouderA, "/boeken");
+  await workshop.getByRole("button", { name: "Kinderen aanmelden" }).click();
+  await page.getByRole("checkbox", { name: "Lotte" }).check();
+  await page.getByRole("checkbox", { name: "Sem" }).check();
+  await page.getByRole("button", { name: "Aanmelden" }).click();
+  await expect(page.getByText("Lotte en Sem staan erbij voor Proefworkshop kinderen")).toBeVisible();
+  await expect(workshop).toContainText("Nog 4 plekken");
+  expect(sql(`
+    select string_agg(k.voornaam, ',' order by k.voornaam) from public.boekingen b
+    join public.kinderen k on k.id = b.kind_id join auth.users u on u.id = k.ouder_id
+    where u.email = '${ouderA.email}' and b.status = 'geboekt' and b.betaalwijze = 'gratis'`)).toBe("Lotte,Sem");
+
+  // Een derde keer aanmelden kan niet: het maximum van twee is bereikt.
+  await workshop.getByRole("button", { name: "Kinderen aanmelden" }).click();
+  await expect(page.getByText("staat er al bij")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Aanmelden", exact: true })).toHaveCount(0);
+
+  await page.goto("/account");
+  const lotte = page.getByRole("listitem").filter({ hasText: "Lotte" }).filter({ hasText: "Proefworkshop kinderen" });
+  page.once("dialog", (d) => d.accept());
+  await lotte.getByRole("button", { name: "Afmelden" }).click();
+  await expect(page.getByText("Lotte is afgemeld.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Proefworkshop kinderen" })).toHaveCount(1);
+  expect(sql(`
+    select b.status from public.boekingen b join public.kinderen k on k.id = b.kind_id
+    join auth.users u on u.id = k.ouder_id where u.email = '${ouderA.email}' and k.voornaam = 'Lotte'`)).toBe("afgezegd");
+});
+
 test("Judith logt in op het beheer en ziet het rooster", async ({ page }) => {
   await page.goto("/beheer");
   await page.getByLabel("E-mailadres").fill(beheerder.email);
@@ -82,6 +120,10 @@ test("Judith logt in op het beheer en ziet het rooster", async ({ page }) => {
   await wachtOpCaptcha(page);
   await page.getByRole("button", { name: "Inloggen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rooster en deelnemers" })).toBeVisible();
+  // Bij de gratis workshop ziet Judith het kind, de ouder en het telefoonnummer.
+  const workshop = page.getByRole("button", { name: /Proefworkshop kinderen/ }).first();
+  await workshop.click();
+  await expect(page.getByText("kind van Anna Proef · 06 1234 5678").first()).toBeVisible();
 });
 
 test("de terugverwijzing na inloggen blijft op de eigen site", async ({ page }) => {

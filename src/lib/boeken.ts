@@ -32,7 +32,31 @@ export type Cursus = {
   plekken: number;
 };
 
-export type Aanbod = { proefmodus: boolean; afzegtermijn_uren: number; kaarten: Kaartsoort[]; cursussen: Cursus[]; agenda: Lesmoment[] };
+export type Aanbod = {
+  proefmodus: boolean;
+  afzegtermijn_uren: number;
+  /** Hoeveel kinderen één ouder per gratis kinderles mag aanmelden. */
+  max_kinderen_per_les: number;
+  kaarten: Kaartsoort[];
+  cursussen: Cursus[];
+  agenda: Lesmoment[];
+};
+
+/** Een gratis kinderles: alleen te boeken met een ouderaccount, per kind, zonder betaling. */
+export const isGratisKinderles = (les: Pick<Lesmoment, "prijs_cent" | "doelgroep">) =>
+  les.prijs_cent === 0 && les.doelgroep === "kinderen";
+
+/** Een aanmelding van een kind voor een gratis les, zoals de ouder die ziet. */
+export type Kinderaanmelding = {
+  boeking_id: string;
+  lesmoment_id: string;
+  les: string;
+  begint_op: string;
+  duur_minuten: number;
+  kind: string;
+  kind_id: string;
+  les_status: "gepland" | "afgezegd";
+};
 
 export type Betaling = {
   id: string;
@@ -118,6 +142,13 @@ export const koopKaart = (kaartsoort: string, voornaam: string, email: string) =
   rpc<{ betaling_id: string }>("koop_strippenkaart", { p_kaartsoort: kaartsoort, p_voornaam: voornaam, p_email: email });
 export const boekCursus = (cursus: string, voornaam: string, email: string) =>
   rpc<{ betaling_id: string }>("boek_cursus", { p_cursus: cursus, p_voornaam: voornaam, p_email: email });
+// Gratis kinderlessen: met het token van het ingelogde ouderaccount. De database koppelt het account aan een klant.
+export const boekGratisKinderen = (token: string, lesmoment: string, kinderen: string[]) =>
+  rpc<{ geboekt: number }>("boek_gratis_kinderen", { p_lesmoment: lesmoment, p_kinderen: kinderen }, token);
+export const haalKinderaanmeldingen = (token: string) => rpc<Kinderaanmelding[]>("mijn_kinderaanmeldingen", {}, token);
+export const zegKinderaanmeldingAf = (token: string, boeking: string) =>
+  rpc<null>("zeg_kinderaanmelding_af", { p_boeking: boeking }, token);
+
 /** Soort aankoop zoals de Edge Function betaling-starten die kent. */
 export type BetaalSoort = "losse_les" | "strippenkaart" | "cursus";
 

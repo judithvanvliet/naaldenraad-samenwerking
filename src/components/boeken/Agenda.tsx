@@ -27,7 +27,7 @@ const Agenda = ({ lessen, actie, leeg }: { lessen: Lesmoment[]; actie: (les: Les
                   <div className="flex min-w-[12rem] flex-1 flex-col">
                     <span className="font-bold text-aubergine">{les.les}</span>
                     <span className="text-gedempt">
-                      {tijdvak(les.begint_op, les.duur_minuten)} · {euro(les.prijs_cent)}
+                      {tijdvak(les.begint_op, les.duur_minuten)} · {les.prijs_cent === 0 ? "Gratis" : euro(les.prijs_cent)}
                       {les.strip_geldig ? " of 1 strip" : ""}
                     </span>
                     <span className={cn("text-[0.9375rem] font-semibold", vol ? "text-fout" : "text-aubergine")}>

@@ -7,7 +7,17 @@ import { cn } from "@/lib/utils";
 // Lezen en de twee handelingen (niet gekomen, les verplaatsen) lopen via functies in de database;
 // een lesmoment toevoegen is een gewone insert die RLS alleen aan beheerders toestaat.
 
-type Deelnemer = { boeking_id: string; voornaam: string; email: string; status: string; betaalwijze: "strip" | "los" | "cursus" };
+type Deelnemer = {
+  boeking_id: string;
+  /** Bij een gratis kinderles de voornaam van het kind. */
+  voornaam: string;
+  email: string;
+  status: string;
+  betaalwijze: "strip" | "los" | "cursus" | "gratis";
+  /** Alleen bij gratis kinderlessen: de ouder die het kind aanmeldde. */
+  ouder?: string | null;
+  telefoon?: string | null;
+};
 type Moment = { id: string; les: string; begint_op: string; status: "gepland" | "afgezegd"; plekken: number; bezet: number; deelnemers: Deelnemer[] };
 type Lessoort = { id: string; naam: string; max_deelnemers: number };
 
@@ -129,7 +139,9 @@ const Rooster = () => {
                             {STATUS[d.status] && <span className="font-normal text-fout"> · {STATUS[d.status]}</span>}
                           </span>
                           <span className="break-all text-[0.9375rem] text-gedempt">
-                            {d.email} · {d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}
+                            {d.betaalwijze === "gratis"
+                              ? `kind van ${d.ouder ?? "onbekend"} · ${d.telefoon ?? "geen telefoon"} · ${d.email}`
+                              : `${d.email} · ${d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}`}
                           </span>
                         </span>
                         {d.status === "geboekt" && m.status === "gepland" && (

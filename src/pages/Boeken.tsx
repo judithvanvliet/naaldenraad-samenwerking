@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useNavigate } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
+import KinderenAanmelden from "@/components/boeken/KinderenAanmelden";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import {
@@ -14,6 +15,7 @@ import {
   euro,
   haalAanbod,
   haalOverzicht,
+  isGratisKinderles,
   koopKaart,
   onthoudCode,
   onthoudenCode,
@@ -28,7 +30,9 @@ import {
 } from "@/lib/boeken";
 import { useNoindex } from "@/lib/noindex";
 
-type Keuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort } | { soort: "cursus"; cursus: Cursus };
+type BetaalKeuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort } | { soort: "cursus"; cursus: Cursus };
+/** Gratis kinderlessen gaan niet langs afrekenen maar via het ouderaccount. */
+type Keuze = BetaalKeuze | { soort: "kinderen"; les: Lesmoment };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -36,7 +40,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Naam en e-mailadres vragen, daarna door naar Mollie.
  * In proefmodus (alleen lokaal) gaat het via de oude route naar het nagebootste betaalscherm.
  */
-const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: Keuze; proefmodus: boolean; onSluit: () => void }) => {
+const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: BetaalKeuze; proefmodus: boolean; onSluit: () => void }) => {
   const navigeer = useNavigate();
   const [voornaam, setVoornaam] = useState("");
   const [email, setEmail] = useState("");
@@ -191,7 +195,21 @@ const Boeken = () => {
 
   return (
     <Kader titel="Lessen boeken" proef={aanbod?.proefmodus ?? false}>
-      {keuze && <Afrekenen keuze={keuze} proefmodus={aanbod?.proefmodus ?? false} onSluit={() => setKeuze(null)} />}
+      {keuze && keuze.soort === "kinderen" && (
+        <KinderenAanmelden
+          les={keuze.les}
+          max={aanbod?.max_kinderen_per_les ?? 2}
+          onSluit={() => setKeuze(null)}
+          onKlaar={(tekst) => {
+            setKeuze(null);
+            setMelding(tekst);
+            laad();
+          }}
+        />
+      )}
+      {keuze && keuze.soort !== "kinderen" && (
+        <Afrekenen keuze={keuze} proefmodus={aanbod?.proefmodus ?? false} onSluit={() => setKeuze(null)} />
+      )}
 
       {mijn && !keuze && (
         <p className={`${kaart} m-0`}>
@@ -226,6 +244,13 @@ const Boeken = () => {
               <Agenda
                 lessen={aanbod.agenda.filter((l) => l.status === "gepland")}
                 actie={(les) => {
+                  if (isGratisKinderles(les)) {
+                    return les.vrij === 0 ? null : (
+                      <button type="button" onClick={() => kies({ soort: "kinderen", les })} className={knopPrimair}>
+                        Kinderen aanmelden
+                      </button>
+                    );
+                  }
                   if (geboekt.has(les.id)) return <span className="font-semibold text-magenta">Je staat erbij</span>;
                   if (les.vrij === 0) return null;
                   const kanMetStrip = !!mijn && les.strip_geldig && strippenVoor(les.doelgroep) > 0;

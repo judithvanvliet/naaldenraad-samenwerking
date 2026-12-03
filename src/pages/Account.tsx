@@ -6,6 +6,7 @@ import {
   ALGEMENE_FOUT, POSTCODE_RE, TELEFOON_RE, kaart, knopSecundair, linkKnop, useSessie, type Kind, type Profiel,
 } from "@/lib/account";
 import { haalDoel } from "@/lib/doel";
+import { BoekFout, dagEnTijd, haalKinderaanmeldingen, zegKinderaanmeldingAf, type Kinderaanmelding } from "@/lib/boeken";
 
 // ---------------------------------------------------------------------------------------------
 const Gegevens = ({ profiel, onOpgeslagen }: { profiel: Profiel; onOpgeslagen: (p: Profiel) => void }) => {
@@ -78,7 +79,7 @@ const Kinderen = ({ kinderen, onWijzig }: { kinderen: Kind[]; onWijzig: () => vo
   };
 
   const verwijder = async (k: Kind) => {
-    if (!window.confirm(`${k.voornaam} verwijderen?`)) return;
+    if (!window.confirm(`${k.voornaam} verwijderen? Staat ${k.voornaam} aangemeld voor een workshop, dan meld je die ook af.`)) return;
     const { error } = await supabase.from("kinderen").delete().eq("id", k.id);
     if (error) return setFout(ALGEMENE_FOUT);
     setStatus(`${k.voornaam} is verwijderd.`);
@@ -111,12 +112,62 @@ const Kinderen = ({ kinderen, onWijzig }: { kinderen: Kind[]; onWijzig: () => vo
 };
 
 // ---------------------------------------------------------------------------------------------
+const Aanmeldingen = ({ token, lijst, onWijzig }: { token: string; lijst: Kinderaanmelding[]; onWijzig: () => void }) => {
+  const [bezig, setBezig] = useState("");
+  const [fout, setFout] = useState("");
+  const [status, setStatus] = useState("");
+  const komend = lijst.filter((a) => new Date(a.begint_op).getTime() > Date.now());
+
+  const zegAf = async (a: Kinderaanmelding) => {
+    if (!window.confirm(`${a.kind} afmelden voor ${a.les} op ${dagEnTijd(a.begint_op)}?`)) return;
+    setBezig(a.boeking_id);
+    setFout("");
+    setStatus("");
+    try {
+      await zegKinderaanmeldingAf(token, a.boeking_id);
+      setStatus(`${a.kind} is afgemeld. De plek is weer vrij voor een ander.`);
+      onWijzig();
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : ALGEMENE_FOUT);
+    }
+    setBezig("");
+  };
+
+  return (
+    <section className={`${kaart} flex flex-col gap-3`} aria-labelledby="kop-aanmeldingen">
+      <h2 id="kop-aanmeldingen" className="kop-h2">Aanmeldingen van je kinderen</h2>
+      {komend.length === 0 ? (
+        <p className="m-0 text-gedempt">Je hebt nog geen kind aangemeld voor een workshop.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {komend.map((a) => (
+            <li key={a.boeking_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-roze px-4 py-2">
+              <span>
+                <strong>{a.kind}</strong> · {a.les}, {dagEnTijd(a.begint_op)}
+                {a.les_status === "afgezegd" && <span className="font-semibold text-fout"> · deze workshop gaat niet door</span>}
+              </span>
+              {a.les_status !== "afgezegd" && (
+                <button type="button" disabled={bezig === a.boeking_id} onClick={() => zegAf(a)} className={linkKnop}>
+                  {bezig === a.boeking_id ? "Even geduld…" : "Afmelden"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Melding fout={fout} status={status} />
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
 const Account = () => {
   const sessie = useSessie();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [profiel, setProfiel] = useState<Profiel | null | undefined>(undefined);
   const [kinderen, setKinderen] = useState<Kind[]>([]);
+  const [aanmeldingen, setAanmeldingen] = useState<Kinderaanmelding[]>([]);
   const [fout, setFout] = useState("");
 
   useEffect(() => {
@@ -137,6 +188,13 @@ const Account = () => {
     if (p.error || k.error) return setFout(ALGEMENE_FOUT);
     setProfiel((p.data as Profiel) ?? null);
     setKinderen((k.data as Kind[]) ?? []);
+    if (p.data) {
+      try {
+        setAanmeldingen(await haalKinderaanmeldingen(sessie.access_token));
+      } catch {
+        /* zonder overzicht werkt de rest van de pagina gewoon */
+      }
+    }
   }, [sessie]);
 
   useEffect(() => {
@@ -163,9 +221,13 @@ const Account = () => {
           <p className="m-0 text-lg">Hallo {profiel.voornaam}.</p>
           <section className={`${kaart} flex flex-col gap-3`} aria-labelledby="kop-lessen">
             <h2 id="kop-lessen" className="kop-h2">Lessen boeken</h2>
-            <p className="m-0">Een les of strippenkaart boek je via de agenda. Na het betalen krijg je een mail met je eigen link naar Mijn lessen.</p>
+            <p className="m-0">
+              Een les of strippenkaart boek je via de agenda. Na het betalen krijg je een mail met je eigen link naar Mijn lessen.
+              Voor een gratis workshop meld je je kind aan in de agenda, met dit account.
+            </p>
             <Link to="/boeken" className={`${knopSecundair} self-start`}>Naar de agenda</Link>
           </section>
+          <Aanmeldingen token={sessie.access_token} lijst={aanmeldingen} onWijzig={laad} />
           <Kinderen kinderen={kinderen} onWijzig={laad} />
           <Gegevens profiel={profiel} onOpgeslagen={setProfiel} />
         </>

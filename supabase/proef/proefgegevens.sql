@@ -25,7 +25,7 @@ grant execute on function public.boek_cursus(uuid, text, text) to anon;
 insert into public.lessoorten (naam, doelgroep, strip_geldig, prijs_cent, duur_minuten, max_deelnemers) values
   ('Werken aan je eigen project', 'volwassenen', true, 3500, 120, 8),
   ('Kids Studio', 'kinderen', true, 2750, 90, 6),
-  ('Proefworkshop kinderen', 'kinderen', false, 1500, 90, 6)
+  ('Proefworkshop kinderen', 'kinderen', false, 0, 60, 6)
 on conflict (naam) do update set doelgroep = excluded.doelgroep, strip_geldig = excluded.strip_geldig,
   prijs_cent = excluded.prijs_cent, duur_minuten = excluded.duur_minuten, max_deelnemers = excluded.max_deelnemers, zichtbaar = true;
 
@@ -50,10 +50,19 @@ insert into public.kaartsoorten (naam, doelgroep, strippen, prijs_cent) values
   ('Kids strippenkaart 12 lessen', 'kinderen', 12, 25900)
 on conflict (naam) do update set doelgroep = excluded.doelgroep, strippen = excluded.strippen, prijs_cent = excluded.prijs_cent;
 
--- Proefworkshop voor kinderen op woensdag 23 december 2026. Judith geeft er één of twee; tijd en prijs zijn nog open.
+-- Twee gratis proefworkshops voor kinderen op woensdag 23 december 2026 (besluit John 3-12):
+-- 10.00–11.00 en 11.15–12.15, elk zes plekken. Ouders melden hun kinderen aan met hun account.
+-- Het oude moment van 14.00 uur gaat uit de agenda als er niemand op staat.
+delete from public.lesmomenten m
+using public.lessoorten s
+where m.lessoort_id = s.id and s.naam = 'Proefworkshop kinderen'
+  and m.begint_op = timestamp '2026-12-23 14:00' at time zone 'Europe/Amsterdam'
+  and not exists (select 1 from public.boekingen b where b.lesmoment_id = m.id);
 insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers)
-select s.id, timestamp '2026-12-23 14:00' at time zone 'Europe/Amsterdam', s.max_deelnemers
-from public.lessoorten s where s.naam = 'Proefworkshop kinderen'
+select s.id, t.begint at time zone 'Europe/Amsterdam', s.max_deelnemers
+from public.lessoorten s
+cross join (values (timestamp '2026-12-23 10:00'), (timestamp '2026-12-23 11:15')) as t(begint)
+where s.naam = 'Proefworkshop kinderen'
 on conflict (lessoort_id, begint_op) do nothing;
 
 -- Vanaf de week van 11 januari 2027 tot en met maart, in Nederlandse tijd:
