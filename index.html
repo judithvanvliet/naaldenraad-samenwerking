@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Beheer</title>
+<link rel="author" href="https://tankesmed.com/gesmeden">
+<script>
+/* Versie van de bestanden. Verhoog bij elke commit die iets zichtbaars verandert:
+   anders ziet de klant de oude versie uit het geheugen van de browser. */
+var KB_VERSIE = "16";
+document.write('<link rel="stylesheet" href="beheer.css?v=' + KB_VERSIE + '">');
+</script>
+</head>
+<body>
+<div id="beheer"><p class="leeg">Laden…</p></div>
+<noscript><p>Dit beheer werkt alleen met JavaScript aan.</p></noscript>
+<script>
+/* De bestanden laden in vaste volgorde, elk met het versienummer erachter. */
+(function () {
+  var bestanden = [
+    "vendor/supabase.js",
+    "instellingen.js",
+    "gegevens/vragen.js", "gegevens/beoordelen.js", "gegevens/stappenplan.js",
+    "gegevens/afstemming.js", "gegevens/wijzigingen.js", "gegevens/kaart.js",
+    "beheer.js",
+    "bladen/vragen.js", "bladen/beoordelen.js", "bladen/stappenplan.js", "bladen/inbeeld.js", "bladen/kaart.js", "bladen/overig.js"
+  ];
+  var nr = 0;
+  function volgende() {
+    if (nr === bestanden.length) { kbStart(); return; }
+    var s = document.createElement("script");
+    s.src = bestanden[nr++] + "?v=" + KB_VERSIE;
+    s.onload = volgende;
+    s.onerror = function () {
+      document.getElementById("beheer").innerHTML = '<p class="leeg">Het beheer kon niet worden geladen. Ververs de pagina.</p>';
+    };
+    document.body.appendChild(s);
+  }
+  volgende();
+})();
+</script>
+</body>
+</html>
