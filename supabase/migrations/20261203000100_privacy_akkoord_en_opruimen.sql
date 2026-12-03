@@ -5,7 +5,9 @@
 --     * accounts die na 7 dagen nog niet bevestigd zijn (wie andermans adres invult, laat anders gegevens achter);
 --     * ouderaccounts zonder inlog en zonder les in de bewaartermijn (standaard 2 jaar, keuze John nog open).
 --     Beheerders en accounts zonder ouderprofiel (aangemaakt via het dashboard) blijven altijd staan.
---     Verwijderen gaat via auth.users; profiel, kinderen en boekingen gaan mee via on delete cascade.
+--     Verwijderen gaat via auth.users; profiel en kinderen gaan mee via on delete cascade.
+--     Lessen en strippenkaarten staan bij de klant (boeken, gekoppeld op e-mailadres) en blijven staan:
+--     die vallen onder de administratieplicht. Wie in de termijn een les had of een geldige kaart, blijft staan.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Akkoord op de privacyverklaring vastleggen
@@ -64,7 +66,8 @@ begin
       and not exists (select 1 from public.beheerders b where b.email = lower(u.email));
   get diagnostics n_onbevestigd = row_count;
 
-  -- Inactief: ouderaccount zonder inlog, registratie of les (geboekt of gevolgd) binnen de termijn.
+  -- Inactief: ouderaccount zonder inlog, registratie, les (geboekt of gevolgd) of geldige strippenkaart binnen de
+  -- termijn. Lessen en kaarten horen bij de klant met hetzelfde e-mailadres (boeken, 20261126000100).
   delete from auth.users u
     using public.profielen p
     where p.id = u.id
@@ -72,9 +75,15 @@ begin
       and greatest(p.aangemaakt_op, coalesce(p.laatste_inlog, p.aangemaakt_op), coalesce(u.last_sign_in_at, p.aangemaakt_op))
           < now() - p_inactief
       and not exists (
-        select 1 from public.boekingen bo join public.lesmomenten lm on lm.id = bo.lesmoment_id
-        where bo.ouder_id = p.id
-          and (bo.aangemaakt_op >= now() - p_inactief or lm.begint_op >= now() - p_inactief));
+        select 1 from public.klanten k
+          join public.boekingen bo on bo.klant_id = k.id
+          join public.lesmomenten lm on lm.id = bo.lesmoment_id
+        where k.email = lower(u.email)
+          and (bo.aangemaakt_op >= now() - p_inactief or lm.begint_op >= now() - p_inactief))
+      and not exists (
+        select 1 from public.klanten k join public.strippenkaarten sk on sk.klant_id = k.id
+        where k.email = lower(u.email)
+          and (sk.aangemaakt_op >= now() - p_inactief or sk.geldig_tot >= now() - p_inactief));
   get diagnostics n_inactief = row_count;
 
   insert into privaat.opruimlog (onbevestigd, inactief) values (n_onbevestigd, n_inactief);

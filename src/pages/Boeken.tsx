@@ -1,242 +1,314 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
-import Kader, { Melding, Veld } from "@/components/account/Kader";
-import { supabase } from "@/integrations/supabase/client";
-import { ALGEMENE_FOUT, kaart, knopSecundair, useSessie, type Kind } from "@/lib/account";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
+import Agenda from "@/components/boeken/Agenda";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import {
-  BoekFout, LESLOCATIE, VASTHOUDEN_MINUTEN, boek, datum, haalAanbod, tijdvak, type Lesmoment,
-} from "@/lib/boekmodule";
+  BoekFout,
+  boekCursus,
+  boekLosseLes,
+  boekMetStrip,
+  dagEnTijd,
+  dagKort,
+  euro,
+  haalAanbod,
+  haalOverzicht,
+  koopKaart,
+  onthoudCode,
+  onthoudenCode,
+  startBetaling,
+  tijdvak,
+  type Aanbod,
+  type Cursus,
+  type Doelgroep,
+  type Kaartsoort,
+  type Lesmoment,
+  type Overzicht,
+} from "@/lib/boeken";
+import { useNoindex } from "@/lib/noindex";
 
-type Vast = { kinderen: string[]; tot: number };
+type Keuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort } | { soort: "cursus"; cursus: Cursus };
 
-/** Resterende tijd als "12:34". */
-function useAftellen(tot: number | null): string | null {
-  const [nu, setNu] = useState(Date.now());
-  useEffect(() => {
-    if (!tot) return;
-    const t = window.setInterval(() => setNu(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [tot]);
-  if (!tot) return null;
-  const s = Math.max(0, Math.floor((tot - nu) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const LesKop = ({ m }: { m: Lesmoment }) => (
-  <div className={`${kaart} flex flex-col gap-1`}>
-    <h2 className="kop-h2">{m.les}</h2>
-    <p className="m-0 font-semibold">{datum(m.begint_op)}, {tijdvak(m.begint_op, m.duur_minuten)}</p>
-    <p className="m-0">{LESLOCATIE}</p>
-    {m.toelichting && <p className="m-0 text-gedempt">{m.toelichting}</p>}
-    <p className="m-0 text-gedempt">{m.vrij === 0 ? "Deze les is vol." : m.vrij === 1 ? "Nog 1 plek vrij." : `Nog ${m.vrij} plekken vrij.`}</p>
-  </div>
-);
-
-const Boeken = () => {
-  const { id = "" } = useParams();
-  const sessie = useSessie();
-  const [les, setLes] = useState<Lesmoment | null | undefined>(undefined);
-  const [alleKinderen, setAlleKinderen] = useState<Kind[]>([]);
-  const [bevestigd, setBevestigd] = useState<string[]>([]);
-  const [gekozen, setGekozen] = useState<string[]>([]);
-  const [nieuwKind, setNieuwKind] = useState("");
-  const [vast, setVast] = useState<Vast | null>(null);
-  const [klaar, setKlaar] = useState<string[] | null>(null);
-  const [heeftProfiel, setHeeftProfiel] = useState(true);
+/**
+ * Naam en e-mailadres vragen, daarna door naar Mollie.
+ * In proefmodus (alleen lokaal) gaat het via de oude route naar het nagebootste betaalscherm.
+ */
+const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: Keuze; proefmodus: boolean; onSluit: () => void }) => {
+  const navigeer = useNavigate();
+  const [voornaam, setVoornaam] = useState("");
+  const [email, setEmail] = useState("");
+  const [honing, setHoning] = useState("");
+  const [token, setToken] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
-  const aftellen = useAftellen(vast?.tot ?? null);
-  const doel = `/boeken/${id}`;
-  // Kinderen die al bevestigd zijn, kun je niet nog eens kiezen.
-  const kinderen = alleKinderen.filter((k) => !bevestigd.includes(k.id));
-  const naamVan = (kindId: string) => alleKinderen.find((k) => k.id === kindId)?.voornaam ?? "";
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
-  const laadLes = useCallback(async () => {
-    try {
-      const aanbod = await haalAanbod();
-      setLes(aanbod.find((m) => m.id === id) ?? null);
-    } catch {
-      setFout(ALGEMENE_FOUT);
-    }
-  }, [id]);
-
-  const laadEigen = useCallback(async () => {
-    if (!sessie) return;
-    const [k, b, p] = await Promise.all([
-      supabase.from("kinderen").select("id, voornaam").eq("ouder_id", sessie.user.id).order("aangemaakt_op"),
-      supabase.from("boekingen").select("kind_id, status, vastgehouden_tot").eq("lesmoment_id", id).eq("ouder_id", sessie.user.id)
-        .in("status", ["vastgehouden", "bevestigd"]),
-      supabase.from("profielen").select("id").eq("id", sessie.user.id).maybeSingle(),
-    ]);
-    if (k.error || b.error || p.error) return setFout(ALGEMENE_FOUT);
-    setHeeftProfiel(!!p.data);
-    setAlleKinderen((k.data as Kind[]) ?? []);
-    const rijen = (b.data ?? []) as { kind_id: string | null; status: string; vastgehouden_tot: string | null }[];
-    const lopend = rijen.filter((r) => r.status === "vastgehouden" && r.vastgehouden_tot && new Date(r.vastgehouden_tot).getTime() > Date.now());
-    if (lopend.length) setVast({ kinderen: lopend.map((r) => r.kind_id ?? ""), tot: new Date(lopend[0].vastgehouden_tot!).getTime() });
-    setBevestigd(rijen.filter((r) => r.status === "bevestigd").map((r) => r.kind_id ?? ""));
-  }, [sessie, id]);
-
-  useEffect(() => { laadLes(); }, [laadLes]);
-  useEffect(() => { laadEigen(); }, [laadEigen]);
-
-  // Is de tijd om, dan is de plek niet meer van jou.
-  useEffect(() => {
-    if (vast && aftellen === "0:00") {
-      setVast(null);
-      setFout(`De ${VASTHOUDEN_MINUTEN} minuten zijn voorbij en de plek is weer vrijgegeven. Kies opnieuw.`);
-      laadLes();
-    }
-  }, [aftellen, vast, laadLes]);
-
-  const kindToevoegen = async (e: FormEvent) => {
+  const verstuur = async (e: FormEvent) => {
     e.preventDefault();
-    const voornaam = nieuwKind.trim();
-    if (!voornaam) return setFout("Vul de voornaam van je kind in.");
-    setFout("");
-    const { data, error } = await supabase.from("kinderen").insert({ voornaam }).select("id, voornaam").single();
-    if (error || !data) return setFout(error?.code === "23514" ? "Je kunt maximaal 8 kinderen toevoegen." : ALGEMENE_FOUT);
-    setAlleKinderen((ks) => [...ks, data as Kind]);
-    setGekozen((g) => [...g, (data as Kind).id]);
-    setNieuwKind("");
-  };
-
-  const handel = async (actie: "vasthouden" | "bevestigen" | "loslaten") => {
-    if (!les) return;
+    const naam = voornaam.trim();
+    const adres = email.trim().toLowerCase();
+    if (!naam) return setFout("Vul je voornaam in.");
+    if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    if (!proefmodus && !token) return setFout("We controleren nog even of je geen robot bent. Probeer het zo nog eens.");
     setBezig(true);
     setFout("");
-    try {
-      if (actie === "vasthouden") {
-        if (les.doelgroep === "kinderen" && gekozen.length === 0) throw new BoekFout("kind_nodig", "Kies welk kind je aanmeldt.");
-        const r = await boek("vasthouden", les.id, les.doelgroep === "kinderen" ? gekozen : undefined);
-        setVast({ kinderen: gekozen, tot: new Date(String(r.vastgehouden_tot)).getTime() });
-      } else if (actie === "bevestigen") {
-        await boek("bevestigen", les.id);
-        setKlaar(vast?.kinderen ?? []);
-        setVast(null);
-      } else {
-        await boek("loslaten", les.id);
-        setVast(null);
+    if (!proefmodus) {
+      try {
+        const soort = keuze.soort === "les" ? "losse_les" : keuze.soort === "cursus" ? "cursus" : "strippenkaart";
+        const id = keuze.soort === "les" ? keuze.les.id : keuze.soort === "cursus" ? keuze.cursus.id : keuze.kaart.id;
+        const { checkout_url } = await startBetaling({ soort, id, voornaam: naam, email: adres, token: token!, website: honing });
+        // Naar Mollie. Na het betalen stuurt Mollie de bezoeker terug naar /boeken/betalen/<id>.
+        window.location.assign(checkout_url);
+      } catch (err) {
+        setBezig(false);
+        turnstileRef.current?.reset(); // een token geldt maar één keer
+        setFout(err instanceof BoekFout ? err.message : "Er ging iets mis. Probeer het zo nog een keer.");
       }
-      await laadLes();
-    } catch (e) {
-      setFout(e instanceof BoekFout ? e.message : ALGEMENE_FOUT);
-      if (e instanceof BoekFout && e.code === "niets_vastgehouden") setVast(null);
-      await laadLes();
-    } finally {
+      return;
+    }
+    try {
+      const { betaling_id } =
+        keuze.soort === "les"
+          ? await boekLosseLes(keuze.les.id, naam, adres)
+          : keuze.soort === "cursus"
+            ? await boekCursus(keuze.cursus.id, naam, adres)
+            : await koopKaart(keuze.kaart.id, naam, adres);
+      navigeer(`/boeken/betalen/${betaling_id}`);
+    } catch (err) {
       setBezig(false);
+      setFout(err instanceof BoekFout ? err.message : "Er ging iets mis. Probeer het zo nog een keer.");
     }
   };
 
-  if (les === undefined || sessie === undefined) return <Kader titel="Aanmelden"><p className="m-0">{fout || "Laden…"}</p></Kader>;
-  if (les === null && !klaar) {
-    return (
-      <Kader titel="Aanmelden" ingelogd={!!sessie}>
-        <p className="m-0">Voor deze les kun je je niet (meer) aanmelden. <Link to="/#lessen" reloadDocument>Bekijk de lessen</Link>.</p>
-      </Kader>
-    );
-  }
+  return (
+    <form onSubmit={verstuur} noValidate className={`${kaart} flex flex-col gap-4 border-2 border-magenta`} aria-labelledby="afrekenen-kop">
+      <h2 id="afrekenen-kop" className="kop-h2">
+        {keuze.soort === "les" ? "Les boeken" : keuze.soort === "cursus" ? "Cursus boeken" : "Strippenkaart kopen"}
+      </h2>
+      <p className="m-0">
+        {keuze.soort === "les" ? (
+          <>
+            <strong>{keuze.les.les}</strong>, {dagEnTijd(keuze.les.begint_op)}. Je betaalt {euro(keuze.les.prijs_cent)}.
+          </>
+        ) : keuze.soort === "cursus" ? (
+          <>
+            <strong>{keuze.cursus.naam}</strong>, {keuze.cursus.lessen.length} lessen vanaf{" "}
+            {dagEnTijd(keuze.cursus.lessen[0])}. Je betaalt {euro(keuze.cursus.prijs_cent)} voor de hele cursus.
+          </>
+        ) : (
+          <>
+            <strong>{keuze.kaart.naam}</strong> voor {euro(keuze.kaart.prijs_cent)}. De kaart is {keuze.kaart.geldig_maanden} maanden
+            geldig vanaf vandaag en staat op jouw naam.
+          </>
+        )}
+      </p>
+      <div className="flex flex-col gap-[0.35rem]">
+        <label htmlFor="boek-naam" className="font-bold">Voornaam</label>
+        <input id="boek-naam" autoComplete="given-name" maxLength={60} value={voornaam} onChange={(e) => setVoornaam(e.target.value)} className="invoer" />
+      </div>
+      <div className="flex flex-col gap-[0.35rem]">
+        <label htmlFor="boek-mail" className="font-bold">E-mailadres</label>
+        <input id="boek-mail" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
+        <span className="text-[0.9375rem] text-gedempt">Op dit adres staan straks je lessen en je strippen.</span>
+      </div>
+      {/* Honeypot: onzichtbaar voor mensen, bots vullen het in. */}
+      <div className="sr-only-veld" aria-hidden="true">
+        <label htmlFor="boek-website">Website (niet invullen)</label>
+        <input id="boek-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honing} onChange={(e) => setHoning(e.target.value)} />
+      </div>
+      {!proefmodus && <Turnstile ref={turnstileRef} siteKey={TURNSTILE_SITE_KEY} onToken={setToken} onFout={() => setToken(null)} />}
+      <p role="alert" className={fout ? "m-0 font-semibold text-fout" : "sr-only"}>{fout}</p>
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={bezig} className={knopPrimair}>{bezig ? "Even geduld…" : "Naar betalen"}</button>
+        <button type="button" onClick={onSluit} className={knopSecundair}>Terug</button>
+      </div>
+    </form>
+  );
+};
 
-  if (klaar) {
-    const namen = klaar.map(naamVan).filter(Boolean);
-    return (
-      <Kader titel="Aangemeld" ingelogd>
-        <div role="status" className={`${kaart} flex flex-col gap-3`}>
-          <h2 className="kop-h2">Je aanmelding staat</h2>
-          <p className="m-0">
-            {les ? `${les.les}, ${datum(les.begint_op)}, ${tijdvak(les.begint_op, les.duur_minuten)} bij ${LESLOCATIE}.` : ""}
-            {namen.length > 0 && ` Aangemeld: ${namen.join(" en ")}.`}
-          </p>
-          <p className="m-0">Je aanmeldingen zie je terug in je account. Daar kun je ook afzeggen.</p>
-          <Link to="/account" className={`${knopSecundair} self-start`}>Naar mijn account</Link>
-        </div>
-      </Kader>
-    );
-  }
+const Boeken = () => {
+  useNoindex("Lessen boeken – Naald&Raad");
+  const [aanbod, setAanbod] = useState<Aanbod | null>(null);
+  const [mijn, setMijn] = useState<Overzicht | null>(null);
+  const [code] = useState(() => onthoudenCode());
+  const [keuze, setKeuze] = useState<Keuze | null>(null);
+  const [fout, setFout] = useState("");
+  const [melding, setMelding] = useState("");
+  const [bezig, setBezig] = useState("");
 
-  const m = les!;
-  if (!sessie) {
-    return (
-      <Kader titel="Aanmelden">
-        <LesKop m={m} />
-        <div className={`${kaart} flex flex-col gap-3`}>
-          <p className="m-0">Om je aan te melden heb je een account nodig. Daarin zie je later ook je aanmeldingen terug.</p>
-          <div className="flex flex-wrap gap-3">
-            <Link to={`/registreren?na=${encodeURIComponent(doel)}`} className="knop-primair">Account aanmaken</Link>
-            <Link to={`/inloggen?na=${encodeURIComponent(doel)}`} className={knopSecundair}>Inloggen</Link>
-          </div>
-        </div>
-      </Kader>
-    );
-  }
+  const laad = useCallback(async () => {
+    try {
+      setAanbod(await haalAanbod());
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : "De agenda laadt niet.");
+    }
+    if (code) {
+      try {
+        setMijn(await haalOverzicht(code));
+      } catch (err) {
+        // Een link die niet meer klopt vergeten we; de agenda werkt gewoon door.
+        if (err instanceof BoekFout && err.code === "onbekende_code") onthoudCode(null);
+      }
+    }
+  }, [code]);
 
-  if (!heeftProfiel) {
-    return (
-      <Kader titel="Aanmelden" ingelogd>
-        <p className="m-0">Bij dit account horen geen oudergegevens, dus aanmelden kan hier niet.</p>
-      </Kader>
-    );
-  }
+  useEffect(() => {
+    laad();
+  }, [laad]);
+
+  // Een kaart geldt alleen voor lessen van de eigen doelgroep: de Kids Studio heeft een eigen strippenkaart.
+  const strippenVoor = (doelgroep: Doelgroep) =>
+    (mijn?.kaarten ?? []).filter((k) => !k.verlopen && k.doelgroep === doelgroep).reduce((som, k) => som + k.saldo, 0);
+  const strippen = strippenVoor("volwassenen");
+  const kidsStrippen = strippenVoor("kinderen");
+  const aantal = (n: number) => (n === 1 ? "1 strip" : `${n} strippen`);
+  const geboekt = new Set((mijn?.boekingen ?? []).filter((b) => b.status === "geboekt").map((b) => b.lesmoment_id));
+
+  const metStrip = async (les: Lesmoment) => {
+    if (!code) return;
+    setBezig(les.id);
+    setFout("");
+    setMelding("");
+    try {
+      await boekMetStrip(code, les.id);
+      setMelding(`Je staat erbij voor ${les.les}, ${dagEnTijd(les.begint_op)}. Er is één strip van je kaart gegaan.`);
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : "Boeken lukte niet.");
+    }
+    setBezig("");
+    laad();
+  };
+
+  const kies = (k: Keuze) => {
+    setKeuze(k);
+    setFout("");
+    setMelding("");
+    window.scrollTo({ top: 0 });
+  };
 
   return (
-    <Kader titel="Aanmelden" ingelogd>
-      <LesKop m={m} />
-      {vast ? (
-        <div className={`${kaart} flex flex-col gap-4`}>
-          <h2 className="kop-h2">Bevestig je aanmelding</h2>
-          <p className="m-0">
-            We houden {vast.kinderen.length > 1 ? `${vast.kinderen.length} plekken` : "de plek"} voor je vast
-            {m.doelgroep === "kinderen" && ` (${vast.kinderen.map(naamVan).filter(Boolean).join(" en ")})`}.
-            Bevestig binnen <span className="font-bold" aria-live="off">{aftellen}</span> minuten, anders {vast.kinderen.length > 1 ? "komen de plekken" : "komt de plek"} weer vrij.
-          </p>
-          <Melding fout={fout} />
-          <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={bezig} onClick={() => handel("bevestigen")} className="knop-primair cursor-pointer border-0 disabled:opacity-70">
-              {bezig ? "Even geduld…" : "Aanmelding bevestigen"}
-            </button>
-            <button type="button" disabled={bezig} onClick={() => handel("loslaten")} className={knopSecundair}>Annuleren</button>
-          </div>
-        </div>
-      ) : (
-        <div className={`${kaart} flex flex-col gap-4`}>
-          {m.doelgroep === "kinderen" ? (
-            <>
-              <h2 className="kop-h2">Wie meld je aan?</h2>
-              {bevestigd.length > 0 && (
-                <p className="m-0 text-gedempt">Al aangemeld voor deze les: {bevestigd.map(naamVan).filter(Boolean).join(" en ")}.</p>
-              )}
-              {kinderen.length > 0 && (
-                <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-                  <legend className="sr-only">Kies je kinderen</legend>
-                  {kinderen.map((k) => (
-                    <label key={k.id} className="flex min-h-[44px] items-center gap-3">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5"
-                        checked={gekozen.includes(k.id)}
-                        onChange={(e) => setGekozen((g) => (e.target.checked ? [...g, k.id] : g.filter((x) => x !== k.id)))}
-                      />
-                      <span className="font-semibold">{k.voornaam}</span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              <form onSubmit={kindToevoegen} noValidate className="flex flex-wrap items-end gap-3">
-                <Veld id="b-kind" label={kinderen.length ? "Nog een kind toevoegen" : "Voornaam van je kind"}>
-                  <input id="b-kind" value={nieuwKind} onChange={(e) => setNieuwKind(e.target.value)} className="invoer" maxLength={40} autoComplete="off" />
-                </Veld>
-                <button type="submit" className={knopSecundair}>Toevoegen</button>
-              </form>
-            </>
-          ) : (
-            <p className="m-0">Je meldt jezelf aan voor deze les.</p>
+    <Kader titel="Lessen boeken" proef={aanbod?.proefmodus ?? false}>
+      {keuze && <Afrekenen keuze={keuze} proefmodus={aanbod?.proefmodus ?? false} onSluit={() => setKeuze(null)} />}
+
+      {mijn && !keuze && (
+        <p className={`${kaart} m-0`}>
+          Hoi {mijn.voornaam}, je hebt{" "}
+          <strong>
+            {strippen + kidsStrippen === 0
+              ? "geen strippen"
+              : kidsStrippen === 0
+                ? `nog ${aantal(strippen)}`
+                : strippen === 0
+                  ? `nog ${aantal(kidsStrippen)} voor de Kids Studio`
+                  : `nog ${aantal(strippen)} en ${aantal(kidsStrippen)} voor de Kids Studio`}
+          </strong>
+          .
+        </p>
+      )}
+
+      <p role="alert" className={fout ? `${kaart} m-0 font-semibold text-fout` : "sr-only"}>{fout}</p>
+      <p role="status" className={melding ? `${kaart} m-0 font-semibold text-aubergine` : "sr-only"}>{melding}</p>
+
+      {!keuze && (
+        <>
+          <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="agenda-kop">
+            <div className="flex flex-col gap-1">
+              <h2 id="agenda-kop" className="kop-h2">Agenda</h2>
+              <p className="m-0 text-gedempt">
+                Kies een les. Afzeggen of verzetten kan kosteloos tot {aanbod?.afzegtermijn_uren ?? 24} uur voor de les begint.
+              </p>
+            </div>
+            {!aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
+            {aanbod && (
+              <Agenda
+                lessen={aanbod.agenda.filter((l) => l.status === "gepland")}
+                actie={(les) => {
+                  if (geboekt.has(les.id)) return <span className="font-semibold text-magenta">Je staat erbij</span>;
+                  if (les.vrij === 0) return null;
+                  const kanMetStrip = !!mijn && les.strip_geldig && strippenVoor(les.doelgroep) > 0;
+                  return (
+                    <>
+                      {kanMetStrip && (
+                        <button type="button" disabled={bezig === les.id} onClick={() => metStrip(les)} className={knopPrimair}>
+                          {bezig === les.id ? "Even geduld…" : "Boek met strip"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => kies({ soort: "les", les })}
+                        className={kanMetStrip ? knopSecundair : knopPrimair}
+                      >
+                        Losse les
+                      </button>
+                    </>
+                  );
+                }}
+              />
+            )}
+          </section>
+
+          {aanbod && aanbod.cursussen.length > 0 && (
+            <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="cursussen-kop">
+              <div className="flex flex-col gap-1">
+                <h2 id="cursussen-kop" className="kop-h2">Cursussen</h2>
+                <p className="m-0 text-gedempt">
+                  Een cursus boek je als geheel. Je betaalt één keer en je plek staat in alle lessen vast.
+                </p>
+              </div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {aanbod.cursussen.map((c) => (
+                  <li key={c.id} className="flex flex-col gap-3 rounded-2xl border border-roze bg-creme p-4">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-aubergine">{c.naam}</span>
+                      <span className="text-gedempt">
+                        {c.lessen.length} lessen · {tijdvak(c.lessen[0], c.duur_minuten)} · {euro(c.prijs_cent)}
+                      </span>
+                      <span>{c.lessen.map((l) => dagKort(l)).join(", ")}</span>
+                      {c.toelichting && <span className="text-gedempt">{c.toelichting}</span>}
+                      <span className={c.vrij === 0 ? "text-[0.9375rem] font-semibold text-fout" : "text-[0.9375rem] font-semibold text-aubergine"}>
+                        {c.vrij === 0 ? "Vol" : c.vrij === 1 ? "Nog 1 plek" : `Nog ${c.vrij} plekken`}
+                      </span>
+                    </div>
+                    {c.vrij > 0 && (
+                      <button type="button" onClick={() => kies({ soort: "cursus", cursus: c })} className={`${knopPrimair} self-start`}>
+                        Boek de cursus
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-          <Melding fout={fout} />
-          <button type="button" disabled={bezig || m.vrij === 0} onClick={() => handel("vasthouden")} className="knop-primair cursor-pointer self-start border-0 disabled:opacity-70">
-            {bezig ? "Even geduld…" : m.doelgroep === "kinderen" && gekozen.length > 1 ? `${gekozen.length} plekken vasthouden` : "Plek vasthouden"}
-          </button>
-          <p className="m-0 text-[0.9375rem] text-gedempt">Daarna heb je {VASTHOUDEN_MINUTEN} minuten om je aanmelding te bevestigen.</p>
-        </div>
+
+          {aanbod && aanbod.kaarten.length > 0 && (
+            <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="kaarten-kop">
+              <div className="flex flex-col gap-1">
+                <h2 id="kaarten-kop" className="kop-h2">Strippenkaarten</h2>
+                <p className="m-0 text-gedempt">
+                  Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk. De Kids Studio heeft
+                  een eigen strippenkaart.
+                </p>
+              </div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {aanbod.kaarten.map((k) => (
+                  <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze bg-creme p-4">
+                    <div className="flex flex-col">
+                      <span className="font-bold">{k.naam}</span>
+                      <span className="text-gedempt">
+                        {k.doelgroep === "kinderen" ? "Alleen voor de Kids Studio · " : ""}
+                        {euro(k.prijs_cent)} · {euro(Math.round(k.prijs_cent / k.strippen))} per les · {k.geldig_maanden} maanden geldig
+                      </span>
+                    </div>
+                    <button type="button" onClick={() => kies({ soort: "kaart", kaart: k })} className={knopSecundair}>Kopen</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
     </Kader>
   );

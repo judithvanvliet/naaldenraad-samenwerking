@@ -49,12 +49,17 @@
   status = 200
 
 [[redirects]]
-  from = "/lessen/*"
+  from = "/boeken"
   to = "/index.html"
   status = 200
 
 [[redirects]]
   from = "/boeken/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/mijn/*"
   to = "/index.html"
   status = 200
 
@@ -85,14 +90,23 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
+# Boeken en Mijn lessen: niet indexeren. De link naar Mijn lessen bevat een persoonlijke code,
+# dus geen verwijzer meesturen en niets bewaren in tussenopslag.
 [[headers]]
-  for = "/account"
+  for = "/boeken/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
 [[headers]]
-  for = "/boeken/*"
+  for = "/mijn/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+
+[[headers]]
+  for = "/account"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"

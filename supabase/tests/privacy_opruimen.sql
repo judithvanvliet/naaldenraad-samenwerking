@@ -40,8 +40,6 @@ create or replace function pg_temp.bestaat(p_id uuid) returns boolean language s
 $$;
 
 -- Leeg beginnen binnen deze transactie, zodat bestaande proefaccounts de tellingen niet verstoren.
-delete from public.boekingen;
-delete from public.lesmomenten;
 delete from auth.users;
 
 -- ---------------------------------------------------------------------------------------------
@@ -96,16 +94,26 @@ select pg_temp.account('c3000000-0000-4000-8000-000000000003', 'oud-met-les@exam
 select pg_temp.account('c4000000-0000-4000-8000-000000000004', 'oud-beheer@example.com', true, true, interval '3 years');
 select pg_temp.account('c5000000-0000-4000-8000-000000000005', 'dashboard@example.com', true, false, interval '3 years');
 select pg_temp.account('c6000000-0000-4000-8000-000000000006', 'nooit-ingelogd@example.com', true, true, interval '25 months');
+select pg_temp.account('c7000000-0000-4000-8000-000000000007', 'oud-met-kaart@example.com', true, true, interval '3 years');
 
--- c3 had een jaar geleden nog een les.
-insert into public.lessoorten (id, naam, doelgroep, duur_minuten, max_deelnemers)
-  values ('d0000000-0000-4000-8000-000000000001', 'Opruimtest volwassenen', 'volwassenen', 120, 6);
-insert into public.lesmomenten (id, lessoort_id, begint_op, capaciteit, status)
+-- c3 had een jaar geleden nog een les en c7 heeft een strippenkaart die nog geldig is. Lessen en kaarten staan bij
+-- de klant (boeken) met hetzelfde e-mailadres als het account.
+insert into public.klanten (id, voornaam, email) values
+  ('e3000000-0000-4000-8000-000000000003', 'Oud', 'oud-met-les@example.com'),
+  ('e7000000-0000-4000-8000-000000000007', 'Kaart', 'oud-met-kaart@example.com');
+insert into public.lessoorten (id, naam, doelgroep, prijs_cent, duur_minuten, max_deelnemers)
+  values ('d0000000-0000-4000-8000-000000000001', 'Opruimtest volwassenen', 'volwassenen', 3500, 120, 6);
+insert into public.lesmomenten (id, lessoort_id, begint_op, max_deelnemers)
   values ('d1000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001',
-          date_trunc('hour', now() - interval '1 year'), 6, 'dicht');
-insert into public.boekingen (lesmoment_id, ouder_id, status, bevestigd_op, aangemaakt_op)
-  values ('d1000000-0000-4000-8000-000000000001', 'c3000000-0000-4000-8000-000000000003', 'bevestigd',
-          now() - interval '13 months', now() - interval '13 months');
+          date_trunc('hour', now() - interval '1 year'), 6);
+insert into public.boekingen (lesmoment_id, klant_id, betaalwijze, status, aangemaakt_op)
+  values ('d1000000-0000-4000-8000-000000000001', 'e3000000-0000-4000-8000-000000000003', 'los', 'geboekt',
+          now() - interval '13 months');
+insert into public.kaartsoorten (id, naam, doelgroep, strippen, prijs_cent, geldig_maanden)
+  values ('d2000000-0000-4000-8000-000000000001', 'Opruimtest kaart', 'volwassenen', 5, 15500, 36);
+insert into public.strippenkaarten (klant_id, kaartsoort_id, strippen_totaal, status, gekocht_op, geldig_tot, aangemaakt_op)
+  values ('e7000000-0000-4000-8000-000000000007', 'd2000000-0000-4000-8000-000000000001', 5, 'actief',
+          now() - interval '30 months', now() + interval '6 months', now() - interval '30 months');
 
 select pg_temp.verwacht(privaat.opruimen() = '{"onbevestigd": 1, "inactief": 2}'::jsonb,
   'opruimen meldt 1 onbevestigd en 2 inactieve accounts');
@@ -121,8 +129,9 @@ select pg_temp.verwacht(not exists (select 1 from public.kinderen where ouder_id
 select pg_temp.verwacht(not pg_temp.bestaat('c6000000-0000-4000-8000-000000000006'), 'bevestigd maar nooit ingelogd, 25 maanden oud: verwijderd');
 select pg_temp.verwacht(pg_temp.bestaat('c2000000-0000-4000-8000-000000000002'), 'oud account dat binnen 2 jaar inlogde: blijft');
 select pg_temp.verwacht(pg_temp.bestaat('c3000000-0000-4000-8000-000000000003'), 'oud account met een les binnen 2 jaar: blijft');
-select pg_temp.verwacht(exists (select 1 from public.boekingen where ouder_id = 'c3000000-0000-4000-8000-000000000003'),
+select pg_temp.verwacht(exists (select 1 from public.boekingen where klant_id = 'e3000000-0000-4000-8000-000000000003'),
   'boeking van een blijvend account is intact');
+select pg_temp.verwacht(pg_temp.bestaat('c7000000-0000-4000-8000-000000000007'), 'oud account met een geldige strippenkaart: blijft');
 select pg_temp.verwacht(pg_temp.bestaat('c4000000-0000-4000-8000-000000000004'), 'beheerder met oud ouderprofiel: blijft');
 select pg_temp.verwacht(pg_temp.bestaat('c5000000-0000-4000-8000-000000000005'), 'account zonder ouderprofiel (dashboard): blijft');
 

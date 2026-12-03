@@ -28,9 +28,6 @@ const Kaart = ({ les, breedte }: { les: Lesblok; breedte: string }) => (
     <div className="flex flex-col gap-2 p-6">
       <h3 className="m-0 break-words text-[1.1875rem] font-bold text-aubergine">{les.titel}</h3>
       <p className="m-0 whitespace-pre-line break-words text-gedempt">{les.tekst}</p>
-      <a href={`/lessen/${les.id}`} className="mt-1 inline-flex min-h-[44px] items-center self-start font-semibold">
-        Data en aanmelden<span className="sr-only"> voor {les.titel}</span>
-      </a>
     </div>
   </li>
 );

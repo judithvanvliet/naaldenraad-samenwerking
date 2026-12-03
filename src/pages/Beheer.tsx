@@ -5,8 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
-import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Rooster from "@/components/beheer/Rooster";
+import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
 

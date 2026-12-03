@@ -6,6 +6,10 @@ Cloudflare Turnstile, hosting op Netlify.
 
 Repo: `judithvanvliet/naaldenraad` (privé, eigendom Judith). `JonsTankesmed` heeft schrijfrechten.
 
+**Leidraad voor boeken, betalen en beheer:** [docs/2026-12-02-architectuurbesluit.md](docs/2026-12-02-architectuurbesluit.md)
+(besluit 2 december 2026). Stack, Mollie via Edge Functions, veiligheidseisen en datamodel volgen dat besluit.
+Wijkt code ervan af, meld dat eerst en pas niets ingrijpends aan zonder akkoord van John.
+
 | Pad | Wat |
 |---|---|
 | `/` | Landingspagina met startscherm (alleen eerste bezoek) en aanmeldformulier |

@@ -1,254 +1,204 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { datum, tijdvak } from "@/lib/boekmodule";
+import { dag, tijd } from "@/lib/boeken";
+import { cn } from "@/lib/utils";
 
-// Lessen openzetten en sluiten, met per lesmoment de deelnemerslijst. De database bewaakt de regels
-// (90 of 120 minuten, start op heel of half uur, capaciteit); dit scherm laat alleen geldige keuzes zien.
+// Rooster en deelnemerslijst in /beheer (demo boeken en betalen).
+// Lezen en de twee handelingen (niet gekomen, les verplaatsen) lopen via functies in de database;
+// een lesmoment toevoegen is een gewone insert die RLS alleen aan beheerders toestaat.
 
-export type Deelnemer = {
-  boeking_id: string;
-  kind: string | null;
-  voornaam: string;
-  achternaam: string;
-  ouder_voornaam: string;
-  ouder_telefoon: string;
-  ouder_email: string;
-};
-
-export type RoosterMoment = {
-  id: string;
-  les: string;
-  doelgroep: "volwassenen" | "kinderen";
-  duur_minuten: number;
-  begint_op: string;
-  status: "open" | "dicht";
-  capaciteit: number;
-  bezet: number;
-  deelnemers: Deelnemer[];
-};
-
-type Lessoort = { id: string; naam: string; doelgroep: "volwassenen" | "kinderen"; duur_minuten: number; max_deelnemers: number; lesblok_id: string | null };
-type Blok = { id: string; titel: string };
+type Deelnemer = { boeking_id: string; voornaam: string; email: string; status: string; betaalwijze: "strip" | "los" | "cursus" };
+type Moment = { id: string; les: string; begint_op: string; status: "gepland" | "afgezegd"; plekken: number; bezet: number; deelnemers: Deelnemer[] };
+type Lessoort = { id: string; naam: string; max_deelnemers: number };
 
 const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
-const knop =
-  "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-5 font-semibold text-aubergine hover:bg-aubergine hover:text-white disabled:opacity-60";
-const FOUT = "Er ging iets mis. Probeer het opnieuw.";
+const knopKlein =
+  "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-4 text-[0.9375rem] font-semibold text-aubergine hover:bg-aubergine hover:text-white disabled:opacity-60";
 
-// Starttijden op hele en halve uren tussen 8.00 en 21.00 uur.
-const TIJDEN = Array.from({ length: 27 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
-
-/** Datum (jjjj-mm-dd) en tijd (uu:mm) in Nederlandse tijd naar een ISO-tijdstip. */
-function naarIso(d: string, t: string): string {
-  // Bepaal de afwijking van Amsterdam op die dag door het tijdstip als UTC te lezen en terug te rekenen.
-  const alsUtc = new Date(`${d}T${t}:00Z`);
-  const inAmsterdam = new Date(alsUtc.toLocaleString("en-US", { timeZone: "Europe/Amsterdam" }));
-  const inUtc = new Date(alsUtc.toLocaleString("en-US", { timeZone: "UTC" }));
-  return new Date(alsUtc.getTime() - (inAmsterdam.getTime() - inUtc.getTime())).toISOString();
-}
-
-const NieuweLessoort = ({ blokken, onKlaar }: { blokken: Blok[]; onKlaar: () => void }) => {
-  const [naam, setNaam] = useState("");
-  const [doelgroep, setDoelgroep] = useState<"kinderen" | "volwassenen">("kinderen");
-  const [max, setMax] = useState(6);
-  const [blok, setBlok] = useState("");
-  const [toelichting, setToelichting] = useState("");
-  const [fout, setFout] = useState("");
-
-  const opslaan = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!naam.trim()) return setFout("Geef de les een naam.");
-    const { error } = await supabase.from("lessoorten").insert({
-      naam: naam.trim(), doelgroep, duur_minuten: doelgroep === "kinderen" ? 90 : 120, max_deelnemers: max,
-      lesblok_id: blok || null, toelichting: toelichting.trim(),
-    });
-    if (error) return setFout(error.code === "23505" ? "Er bestaat al een les met deze naam." : FOUT);
-    onKlaar();
-  };
-
-  return (
-    <form onSubmit={opslaan} noValidate className="flex flex-col gap-3 rounded-xl border border-roze p-4">
-      <h4 className="m-0 font-bold">Nieuwe soort les</h4>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-1" className="font-semibold">Naam</label>
-        <input id="rv-1" value={naam} onChange={(e) => setNaam(e.target.value)} maxLength={60} className="invoer font-normal" placeholder="Kids-proefworkshop" />
-      </div>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-2" className="font-semibold">Voor wie</label>
-        <select id="rv-2" value={doelgroep} onChange={(e) => { const d = e.target.value as "kinderen" | "volwassenen"; setDoelgroep(d); setMax(d === "kinderen" ? 6 : 8); }} className="invoer font-normal">
-          <option value="kinderen">Kinderen (1,5 uur)</option>
-          <option value="volwassenen">Volwassenen (2 uur)</option>
-        </select>
-      </div>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-3" className="font-semibold">Maximaal aantal deelnemers</label>
-        <input id="rv-3" type="number" min={1} max={20} value={max} onChange={(e) => setMax(Number(e.target.value))} className="invoer font-normal" />
-      </div>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-4" className="font-semibold">Hoort bij lesblok op de site</label>
-        <select id="rv-4" value={blok} onChange={(e) => setBlok(e.target.value)} className="invoer font-normal">
-          <option value="">(geen)</option>
-          {blokken.map((b) => <option key={b.id} value={b.id}>{b.titel}</option>)}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-5" className="font-semibold">Korte toelichting bij de data (niet verplicht)</label>
-        <input id="rv-5" value={toelichting} onChange={(e) => setToelichting(e.target.value)} maxLength={600} className="invoer font-normal" placeholder="Gratis, materiaal is aanwezig" />
-      </div>
-      {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
-      <button type="submit" className={`${knop} self-start`}>Opslaan</button>
-    </form>
-  );
-};
-
-const NieuwMoment = ({ soorten, onKlaar }: { soorten: Lessoort[]; onKlaar: (m: string) => void }) => {
-  const [keuze, setSoort] = useState("");
-  const [dag, setDag] = useState("");
-  const [tijd, setTijd] = useState("14:00");
-  const [open, setOpen] = useState(true);
-  const [fout, setFout] = useState("");
-  // De soorten komen later binnen dan het formulier; zonder keuze geldt de eerste.
-  const soort = keuze || soorten[0]?.id || "";
-  const gekozen = soorten.find((s) => s.id === soort);
-
-  const opslaan = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!gekozen) return setFout("Kies een soort les.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dag)) return setFout("Kies een datum.");
-    const begint = naarIso(dag, tijd);
-    if (new Date(begint).getTime() <= Date.now()) return setFout("Kies een moment in de toekomst.");
-    const { error } = await supabase.from("lesmomenten").insert({
-      lessoort_id: gekozen.id, begint_op: begint, capaciteit: gekozen.max_deelnemers, status: open ? "open" : "dicht",
-    });
-    if (error) return setFout(error.code === "23505" ? "Deze les staat op dat moment al in het rooster." : FOUT);
-    setDag("");
-    onKlaar(`${gekozen.naam} op ${datum(begint)} staat in het rooster${open ? " en is open voor aanmelden" : ""}.`);
-  };
-
-  if (!soorten.length) return null;
-  return (
-    <form onSubmit={opslaan} noValidate className="flex flex-col gap-3 rounded-xl border border-roze p-4">
-      <h4 className="m-0 font-bold">Les in het rooster zetten</h4>
-      <div className="flex flex-col gap-1"><label htmlFor="rv-6" className="font-semibold">Soort les</label>
-        <select id="rv-6" value={soort} onChange={(e) => setSoort(e.target.value)} className="invoer font-normal">
-          {soorten.map((s) => <option key={s.id} value={s.id}>{s.naam} ({s.duur_minuten === 90 ? "1,5 uur" : "2 uur"}, max {s.max_deelnemers})</option>)}
-        </select>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1"><label htmlFor="rv-7" className="font-semibold">Datum</label>
-          <input id="rv-7" type="date" value={dag} onChange={(e) => setDag(e.target.value)} className="invoer font-normal" />
-        </div>
-        <div className="flex flex-col gap-1"><label htmlFor="rv-8" className="font-semibold">Begintijd</label>
-          <select id="rv-8" value={tijd} onChange={(e) => setTijd(e.target.value)} className="invoer font-normal">
-            {TIJDEN.map((t) => <option key={t} value={t}>{t.replace(":", ".")} uur</option>)}
-          </select>
-        </div>
-      </div>
-      <label className="flex min-h-[44px] items-center gap-3">
-        <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="h-5 w-5" />
-        Meteen open voor aanmelden
-      </label>
-      {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
-      <button type="submit" className={`${knop} self-start`}>Toevoegen</button>
-    </form>
-  );
-};
+const STATUS: Record<string, string> = { geboekt: "", te_laat_afgezegd: "te laat afgezegd", niet_gekomen: "niet gekomen" };
 
 const Rooster = () => {
-  const [rooster, setRooster] = useState<RoosterMoment[] | null>(null);
+  const [momenten, setMomenten] = useState<Moment[] | null>(null);
   const [soorten, setSoorten] = useState<Lessoort[]>([]);
-  const [blokken, setBlokken] = useState<Blok[]>([]);
-  const [nieuweSoort, setNieuweSoort] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
+  const [bezig, setBezig] = useState(false);
+  const [nieuw, setNieuw] = useState({ soort: "", datum: "", tijd: "19:30", plekken: "" });
 
   const laad = useCallback(async () => {
-    const [r, s, b] = await Promise.all([
+    const [r, s] = await Promise.all([
       supabase.rpc("beheer_rooster"),
-      supabase.from("lessoorten").select("id, naam, doelgroep, duur_minuten, max_deelnemers, lesblok_id").order("naam"),
-      supabase.from("lesblokken").select("id, titel").order("volgorde"),
+      supabase.from("lessoorten").select("id, naam, max_deelnemers").order("naam"),
     ]);
-    if (r.error || s.error || b.error) return setFout(FOUT);
-    setRooster((r.data as RoosterMoment[]) ?? []);
-    setSoorten((s.data as Lessoort[]) ?? []);
-    setBlokken((b.data as Blok[]) ?? []);
+    if (r.error || s.error) return setFout("Het rooster laadt niet. Probeer het later opnieuw.");
+    setMomenten((r.data ?? []) as Moment[]);
+    setSoorten((s.data ?? []) as Lessoort[]);
   }, []);
 
-  useEffect(() => { laad(); }, [laad]);
-
-  const wissel = async (m: RoosterMoment) => {
-    const status = m.status === "open" ? "dicht" : "open";
-    const { error } = await supabase.from("lesmomenten").update({ status }).eq("id", m.id);
-    if (error) return setFout(FOUT);
-    setMelding(`${m.les} op ${datum(m.begint_op)} staat nu ${status === "open" ? "open voor aanmelden" : "dicht"}.`);
+  useEffect(() => {
     laad();
+  }, [laad]);
+
+  const doe = async (actie: () => PromiseLike<{ error: { message: string; details?: string } | null }>, gelukt: string) => {
+    setBezig(true);
+    setFout("");
+    setMelding("");
+    const { error } = await actie();
+    if (error) setFout(error.details ? error.message : "Dat lukte niet. Probeer het later opnieuw.");
+    else setMelding(gelukt);
+    await laad();
+    setBezig(false);
   };
 
-  const verwijder = async (m: RoosterMoment) => {
-    if (!window.confirm(`${m.les} op ${datum(m.begint_op)} uit het rooster halen?`)) return;
-    const { error } = await supabase.from("lesmomenten").delete().eq("id", m.id);
-    if (error) return setFout(error.code === "23503" ? "Deze les heeft (of had) aanmeldingen. Zet hem dicht in plaats van hem te verwijderen." : FOUT);
-    setMelding("De les is uit het rooster gehaald.");
-    laad();
+  const nietGekomen = (d: Deelnemer) =>
+    doe(() => supabase.rpc("beheer_niet_gekomen", { p_boeking: d.boeking_id }), `${d.voornaam} staat op niet gekomen.`);
+
+  // Punt 10 (overleg 1 december): Judith zegt een les niet af maar plant hem opnieuw in, bij twee of minder aanmeldingen.
+  // De deelnemers verhuizen mee. Er wordt niets terugbetaald.
+  const [verplaats, setVerplaats] = useState({ datum: "", tijd: "" });
+  const lesVerplaatsen = (m: Moment) => {
+    if (!verplaats.datum || !verplaats.tijd) return setFout("Kies een nieuwe datum en tijd.");
+    const begint = new Date(`${verplaats.datum}T${verplaats.tijd}`);
+    if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
+    const n = m.deelnemers.filter((d) => d.status === "geboekt").length;
+    if (!window.confirm(`${m.les} verplaatsen naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}? ${n === 0 ? "Er zijn geen boekingen." : `${n} ${n === 1 ? "deelnemer verhuist" : "deelnemers verhuizen"} mee. Bel ze even.`}`)) return;
+    setVerplaats({ datum: "", tijd: "" });
+    return doe(
+      () => supabase.rpc("beheer_les_verplaatsen", { p_lesmoment: m.id, p_nieuw_begint_op: begint.toISOString() }),
+      `${m.les} is verplaatst naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}.`,
+    );
+  };
+
+  const voegToe = (e: FormEvent) => {
+    e.preventDefault();
+    const soort = soorten.find((s) => s.id === nieuw.soort);
+    if (!soort || !nieuw.datum || !nieuw.tijd) return setFout("Kies een les, een datum en een tijd.");
+    // De browser rekent datum en tijd om vanuit de tijdzone van dit apparaat (in Nederland: Nederlandse tijd).
+    const begint = new Date(`${nieuw.datum}T${nieuw.tijd}`);
+    if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
+    const plekken = Number(nieuw.plekken) || soort.max_deelnemers;
+    return doe(
+      () => supabase.from("lesmomenten").insert({ lessoort_id: soort.id, begint_op: begint.toISOString(), max_deelnemers: plekken }),
+      `${soort.naam} op ${dag(begint.toISOString())} om ${tijd(begint.toISOString())} staat in de agenda.`,
+    );
   };
 
   return (
-    <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="kop-rooster">
-      <h2 id="kop-rooster" className="kop-h2">Rooster en deelnemers</h2>
+    <div className={`${kaart} flex flex-col gap-5`}>
+      <div className="flex flex-col gap-1">
+        <h2 className="kop-h2">Rooster en deelnemers</h2>
+        <p className="m-0 text-gedempt">De lessen van de komende weken. Tik op een les voor de deelnemerslijst.</p>
+      </div>
+
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
+      {momenten === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
 
-      <NieuwMoment soorten={soorten} onKlaar={(t) => { setMelding(t); laad(); }} />
-      {nieuweSoort ? (
-        <NieuweLessoort blokken={blokken} onKlaar={() => { setNieuweSoort(false); setMelding("De nieuwe soort les is opgeslagen."); laad(); }} />
-      ) : (
-        <button type="button" onClick={() => setNieuweSoort(true)} className={`${knop} self-start`}>Nieuwe soort les</button>
-      )}
-
-      {rooster === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
-      {rooster && rooster.length === 0 && <p className="m-0 text-gedempt">Er staan nog geen lessen in het rooster.</p>}
-      {rooster && rooster.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-4 p-0">
-          {rooster.map((m) => (
-            <li key={m.id} className="flex flex-col gap-3 rounded-xl border border-roze p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex flex-col">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {(momenten ?? []).map((m) => {
+          const isOpen = open === m.id;
+          return (
+            <li key={m.id} className={cn("rounded-2xl border border-roze bg-creme", m.status === "afgezegd" && "opacity-70")}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : m.id)}
+                className="flex min-h-[56px] w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 border-0 bg-transparent p-4 text-left text-aubergine"
+                style={{ font: "inherit" }}
+              >
+                <span className="flex flex-col">
                   <span className="font-bold">{m.les}</span>
-                  <span>{datum(m.begint_op)}, {tijdvak(m.begint_op, m.duur_minuten)}</span>
-                  <span className="text-gedempt">{m.status === "open" ? "Open" : "Dicht"} · {m.deelnemers.length} aangemeld · {m.capaciteit - m.bezet} vrij van {m.capaciteit}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => wissel(m)} className={knop}>{m.status === "open" ? "Dicht zetten" : "Open zetten"}</button>
-                  {m.deelnemers.length > 0 && <Link to={`/beheer/afdruk/${m.id}`} className={`${knop} no-underline`}>Afdrukken</Link>}
-                  {m.bezet === 0 && m.deelnemers.length === 0 && <button type="button" onClick={() => verwijder(m)} className={knop}>Verwijderen</button>}
-                </div>
-              </div>
-              {m.deelnemers.length > 0 && (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[0.9375rem]">
-                    <caption className="sr-only">Deelnemers {m.les} {datum(m.begint_op)}</caption>
-                    <thead>
-                      <tr className="border-b border-roze">
-                        <th scope="col" className="py-2 pr-3">Deelnemer</th>
-                        <th scope="col" className="py-2 pr-3">Ouder</th>
-                        <th scope="col" className="py-2 pr-3">Telefoon</th>
-                        <th scope="col" className="py-2">E-mail</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {m.deelnemers.map((d) => (
-                        <tr key={d.boeking_id} className="border-b border-roze/60">
-                          <td className="py-2 pr-3 font-semibold">{d.voornaam}</td>
-                          <td className="py-2 pr-3">{d.kind ? d.ouder_voornaam : "zelf"}</td>
-                          <td className="py-2 pr-3"><a href={`tel:${d.ouder_telefoon.replace(/[^+0-9]/g, "")}`}>{d.ouder_telefoon}</a></td>
-                          <td className="py-2 break-all"><a href={`mailto:${d.ouder_email}`}>{d.ouder_email}</a></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <span className="text-gedempt">
+                    {dag(m.begint_op)} om {tijd(m.begint_op)}
+                  </span>
+                </span>
+                <span className={cn("font-semibold", m.status === "afgezegd" ? "text-fout" : m.bezet >= m.plekken ? "text-magenta" : "text-aubergine")}>
+                  {m.status === "afgezegd" ? "Afgezegd" : `${m.bezet} van ${m.plekken}`}
+                </span>
+              </button>
+              {isOpen && (
+                <div className="flex flex-col gap-3 border-t border-roze p-4">
+                  {m.deelnemers.length === 0 && <p className="m-0 text-gedempt">Nog geen boekingen.</p>}
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                    {m.deelnemers.map((d) => (
+                      <li key={d.boeking_id} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex flex-col">
+                          <span className="font-semibold">
+                            {d.voornaam}
+                            {STATUS[d.status] && <span className="font-normal text-fout"> · {STATUS[d.status]}</span>}
+                          </span>
+                          <span className="break-all text-[0.9375rem] text-gedempt">
+                            {d.email} · {d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}
+                          </span>
+                        </span>
+                        {d.status === "geboekt" && m.status === "gepland" && (
+                          <button type="button" disabled={bezig} onClick={() => nietGekomen(d)} className={knopKlein}>Niet gekomen</button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {m.status === "gepland" && m.bezet <= 2 && (
+                    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-roze p-3">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`vp-datum-${m.id}`} className="font-bold">Nieuwe datum</label>
+                        <input id={`vp-datum-${m.id}`} type="date" value={verplaats.datum} onChange={(e) => setVerplaats({ ...verplaats, datum: e.target.value })} className="invoer" />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`vp-tijd-${m.id}`} className="font-bold">Nieuwe tijd</label>
+                        <input id={`vp-tijd-${m.id}`} type="time" step={1800} value={verplaats.tijd} onChange={(e) => setVerplaats({ ...verplaats, tijd: e.target.value })} className="invoer" />
+                      </div>
+                      <button type="button" disabled={bezig} onClick={() => lesVerplaatsen(m)} className={knopKlein}>
+                        Les verplaatsen
+                      </button>
+                    </div>
+                  )}
+                  {m.status === "gepland" && m.bezet > 2 && (
+                    <p className="m-0 text-gedempt">Deze les heeft meer dan twee aanmeldingen en gaat door.</p>
+                  )}
                 </div>
               )}
             </li>
-          ))}
-        </ul>
-      )}
-    </section>
+          );
+        })}
+      </ul>
+
+      <form onSubmit={voegToe} noValidate className="flex flex-col gap-3 rounded-2xl border border-roze p-4">
+        <h3 className="m-0 text-[1.1875rem] font-bold">Les toevoegen</h3>
+        <div className="flex flex-wrap gap-3">
+          <label className="flex min-w-[12rem] flex-1 flex-col gap-1 font-bold">
+            Les
+            <select value={nieuw.soort} onChange={(e) => setNieuw({ ...nieuw, soort: e.target.value })} className="invoer font-normal">
+              <option value="">Kies een les</option>
+              {soorten.map((s) => (
+                <option key={s.id} value={s.id}>{s.naam}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 font-bold">
+            Datum
+            <input type="date" value={nieuw.datum} onChange={(e) => setNieuw({ ...nieuw, datum: e.target.value })} className="invoer font-normal" />
+          </label>
+          <label className="flex flex-col gap-1 font-bold">
+            Tijd
+            <input type="time" value={nieuw.tijd} onChange={(e) => setNieuw({ ...nieuw, tijd: e.target.value })} className="invoer font-normal" />
+          </label>
+          <label className="flex w-28 flex-col gap-1 font-bold">
+            Plekken
+            <input
+              type="number"
+              min={1}
+              max={50}
+              placeholder={String(soorten.find((s) => s.id === nieuw.soort)?.max_deelnemers ?? "")}
+              value={nieuw.plekken}
+              onChange={(e) => setNieuw({ ...nieuw, plekken: e.target.value })}
+              className="invoer font-normal"
+            />
+          </label>
+        </div>
+        <button type="submit" disabled={bezig} className="knop-primair cursor-pointer self-start border-0 disabled:opacity-70">Toevoegen</button>
+      </form>
+    </div>
   );
 };
 

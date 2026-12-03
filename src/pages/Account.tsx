@@ -5,17 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   ALGEMENE_FOUT, POSTCODE_RE, TELEFOON_RE, kaart, knopSecundair, linkKnop, useSessie, type Kind, type Profiel,
 } from "@/lib/account";
-import { boek, datum, tijdvak, BoekFout } from "@/lib/boekmodule";
 import { haalDoel } from "@/lib/doel";
-
-type EigenBoeking = {
-  id: string;
-  status: "vastgehouden" | "bevestigd" | "afgezegd" | "vervallen";
-  vastgehouden_tot: string | null;
-  kind_id: string | null;
-  lesmomenten: { id: string; begint_op: string; lessoorten: { naam: string; duur_minuten: number } };
-  kinderen: { voornaam: string } | null;
-};
 
 // ---------------------------------------------------------------------------------------------
 const Gegevens = ({ profiel, onOpgeslagen }: { profiel: Profiel; onOpgeslagen: (p: Profiel) => void }) => {
@@ -88,7 +78,7 @@ const Kinderen = ({ kinderen, onWijzig }: { kinderen: Kind[]; onWijzig: () => vo
   };
 
   const verwijder = async (k: Kind) => {
-    if (!window.confirm(`${k.voornaam} verwijderen? Aanmeldingen van ${k.voornaam} vervallen dan ook.`)) return;
+    if (!window.confirm(`${k.voornaam} verwijderen?`)) return;
     const { error } = await supabase.from("kinderen").delete().eq("id", k.id);
     if (error) return setFout(ALGEMENE_FOUT);
     setStatus(`${k.voornaam} is verwijderd.`);
@@ -121,63 +111,12 @@ const Kinderen = ({ kinderen, onWijzig }: { kinderen: Kind[]; onWijzig: () => vo
 };
 
 // ---------------------------------------------------------------------------------------------
-const Aanmeldingen = ({ boekingen, onWijzig }: { boekingen: EigenBoeking[]; onWijzig: () => void }) => {
-  const [fout, setFout] = useState("");
-  const [status, setStatus] = useState("");
-  const nu = Date.now();
-  const actief = boekingen.filter((b) =>
-    new Date(b.lesmomenten.begint_op).getTime() > nu &&
-    (b.status === "bevestigd" || (b.status === "vastgehouden" && b.vastgehouden_tot && new Date(b.vastgehouden_tot).getTime() > nu)));
-
-  const zegAf = async (b: EigenBoeking) => {
-    const wie = b.kinderen?.voornaam ?? "jou";
-    if (!window.confirm(`Aanmelding van ${wie} voor ${datum(b.lesmomenten.begint_op)} afzeggen?`)) return;
-    setFout("");
-    try {
-      await boek("afzeggen", b.lesmomenten.id, b.kind_id ? [b.kind_id] : undefined);
-      setStatus(`De aanmelding van ${wie} is afgezegd.`);
-      onWijzig();
-    } catch (e) {
-      setFout(e instanceof BoekFout ? e.message : ALGEMENE_FOUT);
-    }
-  };
-
-  return (
-    <section className={`${kaart} flex flex-col gap-4`} aria-labelledby="kop-aanmeldingen">
-      <h2 id="kop-aanmeldingen" className="kop-h2">Mijn aanmeldingen</h2>
-      {actief.length === 0 ? (
-        <p className="m-0 text-gedempt">Je hebt nog geen aanmeldingen. <Link to="/#lessen" reloadDocument>Bekijk de lessen</Link>.</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {actief.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-roze px-4 py-3">
-              <div className="flex flex-col">
-                <span className="font-semibold">{b.lesmomenten.lessoorten.naam}{b.kinderen ? ` · ${b.kinderen.voornaam}` : ""}</span>
-                <span className="text-gedempt">
-                  {datum(b.lesmomenten.begint_op)}, {tijdvak(b.lesmomenten.begint_op, b.lesmomenten.lessoorten.duur_minuten)}
-                </span>
-                {b.status === "vastgehouden" && (
-                  <Link to={`/boeken/${b.lesmomenten.id}`} className="font-semibold">Nog niet bevestigd, rond je aanmelding af</Link>
-                )}
-              </div>
-              {b.status === "bevestigd" && <button type="button" onClick={() => zegAf(b)} className={linkKnop}>Afzeggen</button>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Melding fout={fout} status={status} />
-    </section>
-  );
-};
-
-// ---------------------------------------------------------------------------------------------
 const Account = () => {
   const sessie = useSessie();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [profiel, setProfiel] = useState<Profiel | null | undefined>(undefined);
   const [kinderen, setKinderen] = useState<Kind[]>([]);
-  const [boekingen, setBoekingen] = useState<EigenBoeking[]>([]);
   const [fout, setFout] = useState("");
 
   useEffect(() => {
@@ -191,17 +130,13 @@ const Account = () => {
 
   const laad = useCallback(async () => {
     if (!sessie) return;
-    const [p, k, b] = await Promise.all([
+    const [p, k] = await Promise.all([
       supabase.from("profielen").select("id, voornaam, achternaam, telefoon, straat_huisnummer, postcode, woonplaats").eq("id", sessie.user.id).maybeSingle(),
       supabase.from("kinderen").select("id, voornaam").eq("ouder_id", sessie.user.id).order("aangemaakt_op"),
-      supabase.from("boekingen")
-        .select("id, status, vastgehouden_tot, kind_id, lesmomenten(id, begint_op, lessoorten(naam, duur_minuten)), kinderen(voornaam)")
-        .eq("ouder_id", sessie.user.id).in("status", ["vastgehouden", "bevestigd"]),
     ]);
-    if (p.error || k.error || b.error) return setFout(ALGEMENE_FOUT);
+    if (p.error || k.error) return setFout(ALGEMENE_FOUT);
     setProfiel((p.data as Profiel) ?? null);
     setKinderen((k.data as Kind[]) ?? []);
-    setBoekingen(((b.data as unknown as EigenBoeking[]) ?? []).sort((x, y) => x.lesmomenten.begint_op.localeCompare(y.lesmomenten.begint_op)));
   }, [sessie]);
 
   useEffect(() => {
@@ -226,7 +161,11 @@ const Account = () => {
       ) : (
         <>
           <p className="m-0 text-lg">Hallo {profiel.voornaam}.</p>
-          <Aanmeldingen boekingen={boekingen} onWijzig={laad} />
+          <section className={`${kaart} flex flex-col gap-3`} aria-labelledby="kop-lessen">
+            <h2 id="kop-lessen" className="kop-h2">Lessen boeken</h2>
+            <p className="m-0">Een les of strippenkaart boek je via de agenda. Na het betalen krijg je een mail met je eigen link naar Mijn lessen.</p>
+            <Link to="/boeken" className={`${knopSecundair} self-start`}>Naar de agenda</Link>
+          </section>
           <Kinderen kinderen={kinderen} onWijzig={laad} />
           <Gegevens profiel={profiel} onOpgeslagen={setProfiel} />
         </>
