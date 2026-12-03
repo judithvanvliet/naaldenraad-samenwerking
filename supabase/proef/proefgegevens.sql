@@ -6,6 +6,22 @@
 
 update public.boek_instellingen set proefmodus = true;
 
+-- Nagebootst betalen, alleen lokaal. Sinds migratie 20261202000100 staat deze functie niet meer in de database van
+-- productie. Werkt bovendien alleen als proefmodus aan staat.
+create or replace function public.proef_betaling_afronden(p_betaling uuid, p_uitkomst text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if not privaat.proefmodus() then perform privaat.boek_fout('geen_proefmodus', 'Proefbetalen staat uit.'); end if;
+  return jsonb_build_object('status', privaat.verwerk_betaling(p_betaling, p_uitkomst));
+end $$;
+revoke all on function public.proef_betaling_afronden(uuid, text) from public, authenticated;
+grant execute on function public.proef_betaling_afronden(uuid, text) to anon;
+
+-- Zolang de Edge Function betaling-starten lokaal nog niet draait, mag de demo rechtstreeks boeken. Alleen lokaal.
+grant execute on function public.boek_losse_les(uuid, text, text) to anon;
+grant execute on function public.koop_strippenkaart(uuid, text, text) to anon;
+grant execute on function public.boek_cursus(uuid, text, text) to anon;
+
 insert into public.lessoorten (naam, doelgroep, strip_geldig, prijs_cent, duur_minuten, max_deelnemers) values
   ('Werken aan je eigen project', 'volwassenen', true, 3500, 120, 8),
   ('Kids Studio', 'kinderen', true, 2750, 90, 6),

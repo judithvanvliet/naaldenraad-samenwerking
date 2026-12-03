@@ -38,8 +38,10 @@ export type Betaling = {
   id: string;
   soort: "losse_les" | "strippenkaart" | "cursus";
   bedrag_cent: number;
-  status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen";
+  status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "betaald_na_verlopen" | "teruggeboekt";
   verloopt_op: string;
+  /** Betaallink van Mollie, alleen zolang de betaling openstaat. */
+  checkout_url: string | null;
   omschrijving: string;
   les_begint_op: string | null;
   aantal_lessen: number | null;

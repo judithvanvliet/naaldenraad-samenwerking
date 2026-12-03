@@ -428,3 +428,11 @@ enabled = true
 # Publieke inschrijving: geen gebruikers-JWT nodig; de functie controleert zelf Turnstile, honeypot en CORS.
 [functions.aanmelden]
 verify_jwt = false
+
+# Boeken en betaling starten: publiek, de functie controleert zelf CORS, honeypot, invoer en Turnstile.
+[functions.betaling-starten]
+verify_jwt = false
+
+# Mollie roept deze aan zonder JWT. De functie haalt de status altijd zelf op bij Mollie.
+[functions.mollie-webhook]
+verify_jwt = false

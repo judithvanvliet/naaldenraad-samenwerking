@@ -112,6 +112,17 @@ const Betalen = () => {
         </section>
       )}
 
+      {betaling?.status === "betaald_na_verlopen" && (
+        <section role="status" className={`${kaart} flex flex-col gap-4`}>
+          <h2 className="kop-h2">Je plek was al vrijgegeven</h2>
+          <p className="m-0">
+            Je betaling van {euro(betaling.bedrag_cent)} kwam binnen nadat de tijd om te betalen voorbij was, dus {wat} is niet
+            geboekt. Judith neemt contact met je op om het bedrag terug te storten.
+          </p>
+          <Link to="/boeken" className={`${knopPrimair} self-start`}>Terug naar de agenda</Link>
+        </section>
+      )}
+
     </Kader>
   );
 };
