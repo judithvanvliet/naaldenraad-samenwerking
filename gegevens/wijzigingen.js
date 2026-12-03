@@ -19,5 +19,6 @@ var WIJZIGINGEN = [
   { d: "2026-12-02", o: "Twee knoppen bijgewerkt", x: "Bij de vragen over inloggen in twee stappen en over Mollie verwijst een knop niet meer naar ons overleg, want dat is geweest.", v: "9e96d5c" },
   { d: "2026-12-02", o: "Drie documenten ter beoordeling", x: "Op het blad Beoordelen staan de verwerkersovereenkomst, de bijgewerkte privacyverklaring en een eerste versie van de voorwaarden voor online verkoop. Je leest de hele tekst op de pagina en geeft per document je oordeel. Op het blad Vragen staat een nieuwe vraag over afzeggen.", v: "2e869fb" },
   { d: "2026-12-02", o: "Vergelijking van de betaaldiensten", x: "Op het blad Zo werkt je site, bij Zo houden we je vaste lasten laag, klap je de vergelijking van acht betaaldiensten open. De kosten per maand lopen mee met de schuif voor het aantal betalingen.", v: "0691192" },
-  { d: "2026-12-03", o: "Verwerkersovereenkomst bijgewerkt", x: "De bijlage van de verwerkersovereenkomst noemt nu de nieuwe plek van deze samenwerkpagina. Verder is er niets veranderd.", v: "deze versie" }
+  { d: "2026-12-03", o: "Verwerkersovereenkomst bijgewerkt", x: "De bijlage van de verwerkersovereenkomst noemt nu de nieuwe plek van deze samenwerkpagina. Verder is er niets veranderd.", v: "be6a950" },
+  { d: "2026-12-03", o: "Je antwoorden in de voorwaarden", x: "In de voorwaarden op het blad Beoordelen staat nu dat een cursist tot 24 uur voor de les kan afzeggen. In de inleiding staat ons advies over het nakijken van de voorwaarden.", v: "deze versie" }
 ];

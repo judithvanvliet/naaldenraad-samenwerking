@@ -151,7 +151,7 @@ var BEOORDELEN = {
         {
           id: "b-voorwaarden", titel: "Voorwaarden voor online verkoop, eerste versie", versie: "1",
           inhoud: [
-            "Dit is een eerste versie van ons, met de afspraken uit ons overleg van 1 december. Wat jij nog moet kiezen, staat tussen haken of als vraag op het blad Vragen. Voordat betaald boeken opengaat, kijkt iemand deze tekst na. Daar gaat de vraag \"Wie laat je de voorwaarden voor online verkoop nakijken?\" over.",
+            "Dit is een eerste versie van ons, met de afspraken uit ons overleg van 1 december. Wat jij nog moet kiezen, staat tussen haken. Je afzegtermijn van 24 uur staat nu in punt 6. Je schreef dat je de voorwaarden zelf wilt nakijken en nadenkt over iemand anders. Wij raden aan dat een jurist of je brancheorganisatie in elk geval de punten met \"laten we nakijken\" bekijkt voordat betaald boeken opengaat, omdat daar regels voor consumenten gelden waar je niet van mag afwijken.",
             "Eén punt wijkt af van wat we op 1 december afspraken. Toen zeiden we dat je bij een verplaatste les niet hoeft terug te betalen. Volgens onze eigen controle houdt dat juridisch waarschijnlijk geen stand, want de cursist krijgt dan iets anders dan gekocht en mag niet kiezen. Daarom staat in punt 7 dat de cursist kan kiezen tussen opnieuw inzetten en geld terug. Dat laten we ook nakijken.",
             "",
             "Voorwaarden van Naald&Raad",
@@ -176,7 +176,7 @@ var BEOORDELEN = {
             "[Wat iemand terugkrijgt die een cursus vóór de start of halverwege afzegt, spreken we nog af.]",
             "",
             "6. Zelf afzeggen",
-            "Je zegt een les af via je account. Zeg je uiterlijk [termijn, zie de vraag op het blad Vragen] voor het begin af, dan krijg je de strip terug of kun je de losse les binnen de twaalf maanden opnieuw inzetten. Zeg je later af of kom je niet, dan ben je de strip of de les kwijt.",
+            "Je zegt een les af via je account. Zeg je uiterlijk 24 uur voor het begin af, dan krijg je de strip terug of kun je de losse les binnen de twaalf maanden opnieuw inzetten. Zeg je later af of kom je niet, dan ben je de strip of de les kwijt.",
             "",
             "7. Als ik een les afzeg of verplaats",
             "Moet ik een les afzeggen, dan kies je zelf of je de strip of de losse les opnieuw inzet of je geld terugkrijgt. Bij een cursus plan ik een extra dag om de les in te halen.",
