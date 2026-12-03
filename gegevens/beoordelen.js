@@ -75,7 +75,7 @@ var BEOORDELEN = {
             "Voor aansprakelijkheid gelden de algemene voorwaarden van TankeSmed, die we met deze overeenkomst meesturen. Staat er in die voorwaarden iets anders over persoonsgegevens dan in deze overeenkomst, dan gaat deze overeenkomst voor.",
             "",
             "Bijlage. Wat Naald&Raad intrekt als de samenwerking stopt",
-            "TankeSmed als medewerker weghalen bij de code op GitHub en uit de organisatie in Supabase. TankeSmed weghalen als beheerder in het beheer van de site. De sleutel van TankeSmed bij Netlify intrekken en de samenwerkpagina weghalen uit het Netlify-team. De sleutels van Supabase, Brevo en Cloudflare laten vernieuwen. [De sleutel van de reservekopie vervangen en de toegang tot de opslag intrekken.] TankeSmed helpt hierbij als Naald&Raad dat vraagt.",
+            "TankeSmed als medewerker weghalen bij de code op GitHub en uit de organisatie in Supabase. TankeSmed weghalen als beheerder in het beheer van de site. De sleutel van TankeSmed bij Netlify intrekken. TankeSmed weghalen als medewerker bij de samenwerkpagina op GitHub, of die pagina verwijderen. De sleutels van Supabase, Brevo en Cloudflare laten vernieuwen. [De sleutel van de reservekopie vervangen en de toegang tot de opslag intrekken.] TankeSmed helpt hierbij als Naald&Raad dat vraagt.",
             "",
             "Ondertekening",
             "Naald&Raad, Judith van Vliet. Datum en handtekening.",
