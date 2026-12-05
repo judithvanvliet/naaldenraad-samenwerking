@@ -327,7 +327,14 @@ function kbWwBlok() {
 function kbNav(nu) {
   return '<nav class="nav">' + KB_BLADEN.filter(function (b) { return kbBladAan(b[0]); }).map(function (b) {
     return '<a href="#/' + b[0] + '"' + (b[0] === nu ? ' class="nu" aria-current="page"' : "") + ">" + kbH(kbBladNaam(b[0])) + "</a>";
-  }).join("") + "</nav>";
+  }).join("") + kbNavDemo() + "</nav>";
+}
+/* Extra menuknop naar een demo buiten het beheer (instellingen.js: demo). Alleen https, opent in een nieuw tabblad. */
+function kbNavDemo() {
+  var d = INSTELLINGEN.demo;
+  if (!d || !/^https:\/\//.test(d.adres || "")) return "";
+  return '<a class="nav-demo" href="' + kbH(d.adres) + '" target="_blank" rel="noopener noreferrer" title="Opent in een nieuw tabblad">'
+    + kbH(d.titel || "Demo") + ' <span aria-hidden="true">↗</span></a>';
 }
 function kbTeken() {
   var el = document.getElementById("beheer"); if (!el) return;

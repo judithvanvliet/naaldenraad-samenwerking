@@ -29,6 +29,10 @@ var INSTELLINGEN = {
      zijn uitgevoerd: zonder 0002 mislukt elk bericht. */
   berichten: true,
 
+  /* Menuknop naar de demo van het boeken, buiten dit beheer. Leeg adres = geen knop. Alleen een https-adres.
+     De demo mag geen echte gegevens tonen: dit adres en de knop zijn voor iedereen zichtbaar. */
+  demo: { titel: "Demo boeken", adres: "" },
+
   /* Wie een stap doet. De sleutels (klant, wij, samen) staan vast; de namen kies je per klant. */
   rollen: { klant: "Jij", wij: "TankeSmed", samen: "Samen" },
 
