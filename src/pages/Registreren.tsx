@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Kader, { Melding, Veld } from "@/components/account/Kader";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
@@ -20,6 +20,7 @@ const Registreren = () => {
   const [fout, setFout] = useState("");
   const [klaar, setKlaar] = useState(false);
   const turnstile = useRef<TurnstileHandle>(null);
+  const navigeer = useNavigate();
 
   const zet = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
 
@@ -71,6 +72,19 @@ const Registreren = () => {
             kun je inloggen en je kind aanmelden. Zie je niets, kijk dan ook even in de map met ongewenste mail.
           </p>
           <p className="m-0 text-gedempt">Had je al een account met dit adres? Dan kun je gewoon <Link to={`/inloggen?na=${encodeURIComponent(doel)}`}>inloggen</Link>.</p>
+          {import.meta.env.VITE_PROEF === "true" && (
+            <button
+              type="button"
+              className="knop-primair cursor-pointer self-start border-0"
+              onClick={() =>
+                import("@/proef/client").then(({ bevestigEnLogIn }) => {
+                  if (bevestigEnLogIn(schoon(v.email))) navigeer("/account");
+                })
+              }
+            >
+              Proefversie: doe alsof je op de link in de mail klikt
+            </button>
+          )}
         </div>
       </Kader>
     );

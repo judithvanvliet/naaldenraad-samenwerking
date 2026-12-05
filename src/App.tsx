@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -16,11 +16,18 @@ const Boeken = lazy(() => import("./pages/Boeken"));
 const Betalen = lazy(() => import("./pages/Betalen"));
 const MijnLessen = lazy(() => import("./pages/MijnLessen"));
 
+// Proefversie voor Judith (vite build --mode proef): staat in een submap op GitHub Pages, dus routes achter een #,
+// met een vaste balk bovenaan, en de startpagina is de agenda.
+const PROEF = import.meta.env.VITE_PROEF === "true";
+const Router = PROEF ? HashRouter : BrowserRouter;
+const ProefBalk = PROEF ? lazy(() => import("./proef/Balk")) : null;
+
 const App = () => (
-  <BrowserRouter>
+  <Router>
     <Suspense fallback={<div className="min-h-screen bg-creme" />}>
+      {ProefBalk && <ProefBalk />}
       <Routes>
-        <Route path="/" element={<Index />} />
+        <Route path="/" element={PROEF ? <Navigate to="/boeken" replace /> : <Index />} />
         <Route path="/beheer" element={<Beheer />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/inloggen" element={<Inloggen />} />
@@ -34,7 +41,7 @@ const App = () => (
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
-  </BrowserRouter>
+  </Router>
 );
 
 export default App;

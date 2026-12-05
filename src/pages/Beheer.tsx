@@ -87,6 +87,12 @@ const Inlogscherm = () => {
       <p className="m-0 text-gedempt">
         {metLink ? "Je krijgt een inloglink per e-mail." : "Log in met je e-mailadres en wachtwoord."}
       </p>
+      {import.meta.env.VITE_PROEF === "true" && (
+        <p className="m-0 rounded-xl bg-creme p-3">
+          Proefversie: log in met <strong>judith@proef.nl</strong> en wachtwoord <strong>proef-beheer</strong>. Dat is geen echt
+          account en werkt alleen in deze proef.
+        </p>
+      )}
       <div className="flex flex-col gap-[0.35rem]">
         <label htmlFor="beheer-mail" className="font-bold">E-mailadres</label>
         <input id="beheer-mail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />

@@ -22,6 +22,12 @@ if (import.meta.env.VITE_TEASER === "true") {
       ),
     );
   }
+} else if (import.meta.env.VITE_PROEF === "true") {
+  // Proefversie: eerst de nagebootste opslag aanzetten, dan pas de site laden.
+  import("./proef/fetch").then(({ installeer }) => {
+    installeer();
+    import("./App.tsx").then(({ default: App }) => root.render(<App />));
+  });
 } else {
   import("./App.tsx").then(({ default: App }) => root.render(<App />));
 }
