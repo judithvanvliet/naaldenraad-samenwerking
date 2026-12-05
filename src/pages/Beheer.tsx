@@ -89,7 +89,7 @@ const Inlogscherm = () => {
       </p>
       {import.meta.env.VITE_PROEF === "true" && (
         <p className="m-0 rounded-xl bg-creme p-3">
-          Proefversie: log in met <strong>judith@proef.nl</strong> en wachtwoord <strong>proef-beheer</strong>. Dat is geen echt
+          Proefversie: log in met <strong>judith@example.com</strong> en wachtwoord <strong>proef-beheer</strong>. Dat is geen echt
           account en werkt alleen in deze proef.
         </p>
       )}

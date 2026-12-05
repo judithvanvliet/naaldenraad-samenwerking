@@ -22,7 +22,7 @@ export type Staat = {
 };
 
 /** Inlog voor het beheer in de proefversie. Staat ook op het inlogscherm: het is geen echt account. */
-export const PROEF_BEHEER = { email: "judith@proef.nl", wachtwoord: "proef-beheer" };
+export const PROEF_BEHEER = { email: "judith@example.com", wachtwoord: "proef-beheer" };
 
 const WORKSHOP = "proef-soort-workshop";
 
@@ -31,7 +31,7 @@ function begin(): Staat {
   return {
     gebruikers: [
       { id: "proef-judith", email: PROEF_BEHEER.email, wachtwoord: PROEF_BEHEER.wachtwoord, bevestigd: true, beheerder: true },
-      { id: "proef-voorbeeldouder", email: "voorbeeld@proef.nl", wachtwoord: "-", bevestigd: true, beheerder: false },
+      { id: "proef-voorbeeldouder", email: "ouder@example.com", wachtwoord: "-", bevestigd: true, beheerder: false },
     ],
     profielen: [
       { id: "proef-voorbeeldouder", voornaam: "Sanne", achternaam: "Voorbeeld", telefoon: "06 12 34 56 78", straat_huisnummer: null, postcode: null, woonplaats: null },

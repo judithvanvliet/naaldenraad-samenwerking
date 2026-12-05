@@ -21,7 +21,7 @@ test("ouder registreert, meldt twee kinderen aan, meldt er een af; Judith ziet h
 
   await page.getByLabel("Voornaam").fill("Anna");
   await page.getByLabel("Achternaam").fill("Proef");
-  await page.getByLabel("E-mailadres").fill("anna@voorbeeld.nl");
+  await page.getByLabel("E-mailadres").fill("anna@example.com");
   await page.getByLabel("Telefoonnummer").fill("06 1234 5678");
   await page.getByLabel("Wachtwoord", { exact: true }).fill("een lange zin als wachtwoord");
   await page.getByLabel("Herhaal wachtwoord").fill("een lange zin als wachtwoord");
@@ -55,7 +55,7 @@ test("ouder registreert, meldt twee kinderen aan, meldt er een af; Judith ziet h
   await page.getByRole("button", { name: "Uitloggen" }).click();
 
   await page.goto("./#/beheer");
-  await page.getByLabel("E-mailadres").fill("judith@proef.nl");
+  await page.getByLabel("E-mailadres").fill("judith@example.com");
   await page.getByLabel("Wachtwoord").fill("proef-beheer");
   await page.getByRole("button", { name: "Inloggen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rooster en deelnemers" })).toBeVisible();
