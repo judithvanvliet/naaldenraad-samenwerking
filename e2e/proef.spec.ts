@@ -29,6 +29,8 @@ test("ouder registreert, meldt twee kinderen aan, meldt er een af; Judith ziet h
   await page.getByRole("button", { name: "Account aanmaken" }).click();
   await expect(page.getByRole("heading", { name: "Kijk in je mailbox" })).toBeVisible();
   await page.getByRole("button", { name: /doe alsof je op de link/ }).click();
+  // Net als na de echte mail: via Mijn account terug naar de agenda, waar de ouder begon.
+  await page.waitForURL(/#\/boeken$/);
 
   // Terug naar de agenda (het doel van voor het registreren); kind toevoegen op Mijn account.
   await page.goto("./#/account");
@@ -55,9 +57,7 @@ test("ouder registreert, meldt twee kinderen aan, meldt er een af; Judith ziet h
   await page.getByRole("button", { name: "Uitloggen" }).click();
 
   await page.goto("./#/beheer");
-  await page.getByLabel("E-mailadres").fill("judith@example.com");
-  await page.getByLabel("Wachtwoord").fill("proef-beheer");
-  await page.getByRole("button", { name: "Inloggen", exact: true }).click();
+  await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
   await expect(page.getByRole("heading", { name: "Rooster en deelnemers" })).toBeVisible();
   await page.getByRole("button", { name: /Proefworkshop kinderen/ }).first().click();
   await expect(page.getByText("kind van Anna Proef · 06 1234 5678").first()).toBeVisible();

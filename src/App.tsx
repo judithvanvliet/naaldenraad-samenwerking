@@ -5,7 +5,9 @@ import NotFound from "./pages/NotFound";
 
 // Alles behalve de landingspagina apart laden: de landingspagina blijft licht (geen supabase-js in de hoofdbundel).
 const Beheer = lazy(() => import("./pages/Beheer"));
-const Privacy = lazy(() => import("./pages/Privacy"));
+const Privacy = lazy(() =>
+  import.meta.env.VITE_PROEF === "true" ? import("./proef/Privacy") : import("./pages/Privacy"),
+);
 const Inloggen = lazy(() => import("./pages/Inloggen"));
 const Registreren = lazy(() => import("./pages/Registreren"));
 const WachtwoordVergeten = lazy(() => import("./pages/WachtwoordVergeten"));

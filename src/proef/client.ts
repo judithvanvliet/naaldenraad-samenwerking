@@ -1,6 +1,6 @@
 // Proefversie: vervangt de Supabase-client (zie vite.config.ts, mode "proef").
 // Alleen het deel dat de site gebruikt: inloggen, registreren, een paar tabellen en de databasefuncties.
-import { ProefFout, bevestig, bewaar, db, lees, maakGebruiker, rpc, verwijder, voegToe, wijzig, type Gebruiker } from "./db";
+import { PROEF_BEHEERDER, ProefFout, bevestig, bewaar, db, lees, maakGebruiker, rpc, verwijder, voegToe, wijzig, type Gebruiker } from "./db";
 
 type Rij = Record<string, unknown>;
 type Fout = { code: string; message: string; details?: string; status?: number };
@@ -33,6 +33,13 @@ function meld(gebeurtenis: string) {
 
 const foutVan = (e: unknown): Fout =>
   e instanceof ProefFout ? { code: "P0001", details: e.code, message: e.message } : { code: "onbekend", message: String(e) };
+
+/** Inloggen als de beheerder van de proef (knop op het inlogscherm van het beheer). */
+export function logInAlsBeheer() {
+  db().sessie = PROEF_BEHEERDER;
+  bewaar();
+  meld("SIGNED_IN");
+}
 
 /** Doet wat de link in de bevestigingsmail doet: account bevestigen en inloggen. */
 export function bevestigEnLogIn(email: string): boolean {
@@ -152,7 +159,7 @@ export const supabase = {
     },
     async signInWithPassword({ email, password }: { email: string; password: string }) {
       const g = db().gebruikers.find((x) => x.email === email.trim().toLowerCase());
-      if (!g || g.wachtwoord !== password) return { data: { session: null }, error: authFout("invalid_credentials") };
+      if (!g || !g.wachtwoord || g.wachtwoord !== password) return { data: { session: null }, error: authFout("invalid_credentials") };
       if (!g.bevestigd) return { data: { session: null }, error: authFout("email_not_confirmed") };
       db().sessie = g.id;
       bewaar();

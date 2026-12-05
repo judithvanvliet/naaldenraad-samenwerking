@@ -140,7 +140,7 @@ const Rooster = () => {
                           </span>
                           <span className="break-all text-[0.9375rem] text-gedempt">
                             {d.betaalwijze === "gratis"
-                              ? `kind van ${d.ouder ?? "onbekend"} · ${d.telefoon ?? "geen telefoon"} · ${d.email}`
+                              ? [`kind van ${d.ouder ?? "onbekend"}`, d.telefoon ?? "geen telefoon", d.email].filter(Boolean).join(" · ")
                               : `${d.email} · ${d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}`}
                           </span>
                         </span>

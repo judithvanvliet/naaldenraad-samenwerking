@@ -88,10 +88,16 @@ const Inlogscherm = () => {
         {metLink ? "Je krijgt een inloglink per e-mail." : "Log in met je e-mailadres en wachtwoord."}
       </p>
       {import.meta.env.VITE_PROEF === "true" && (
-        <p className="m-0 rounded-xl bg-creme p-3">
-          Proefversie: log in met <strong>judith@example.com</strong> en wachtwoord <strong>proef-beheer</strong>. Dat is geen echt
-          account en werkt alleen in deze proef.
-        </p>
+        <div className="flex flex-col gap-2 rounded-xl bg-creme p-3">
+          <p className="m-0">Proefversie: je hoeft hier niets in te vullen. Met deze knop zie je het beheer zoals Judith het krijgt.</p>
+          <button
+            type="button"
+            onClick={() => import("@/proef/client").then(({ logInAlsBeheer }) => logInAlsBeheer())}
+            className="knop-primair cursor-pointer self-start border-0"
+          >
+            Proefversie: log in als Judith
+          </button>
+        </div>
       )}
       <div className="flex flex-col gap-[0.35rem]">
         <label htmlFor="beheer-mail" className="font-bold">E-mailadres</label>
@@ -280,7 +286,9 @@ const Beheer = () => {
         {status === "geenToegang" && (
           <div role="alert" className={`${kaart} flex flex-col gap-4`}>
             <h2 className="kop-h2">Geen toegang</h2>
-            <p className="m-0">Met dit account kun je het beheer niet gebruiken. Denk je dat dit niet klopt? Mail naar info@naaldenraad.nl.</p>
+            <p className="m-0">Met dit account kun je het beheer niet gebruiken. Denk je dat dit niet klopt?{" "}
+              {/* De proefversie staat op de samenwerkingspagina, waar geen e-mailadressen in de bestanden mogen. */}
+              {import.meta.env.VITE_PROEF === "true" ? "Log dan in als Judith met de knop op het inlogscherm." : "Mail naar info@naaldenraad.nl."}</p>
             <button type="button" onClick={uitloggen} className={`${knopSecundair} self-start`}>Uitloggen</button>
           </div>
         )}

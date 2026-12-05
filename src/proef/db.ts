@@ -21,8 +21,9 @@ export type Staat = {
   sessie: string | null;
 };
 
-/** Inlog voor het beheer in de proefversie. Staat ook op het inlogscherm: het is geen echt account. */
-export const PROEF_BEHEER = { email: "judith@example.com", wachtwoord: "proef-beheer" };
+/** De beheerder in de proef. Inloggen gaat met een knop (logInAlsBeheer), niet met adres en wachtwoord:
+ *  de proef staat op de samenwerkingspagina, waar geen e-mailadressen in de bestanden mogen. */
+export const PROEF_BEHEERDER = "proef-judith";
 
 const WORKSHOP = "proef-soort-workshop";
 
@@ -30,8 +31,9 @@ function begin(): Staat {
   const nu = new Date().toISOString();
   return {
     gebruikers: [
-      { id: "proef-judith", email: PROEF_BEHEER.email, wachtwoord: PROEF_BEHEER.wachtwoord, bevestigd: true, beheerder: true },
-      { id: "proef-voorbeeldouder", email: "ouder@example.com", wachtwoord: "-", bevestigd: true, beheerder: false },
+      // Lege wachtwoorden: met deze twee accounts kun je niet via het formulier inloggen.
+      { id: PROEF_BEHEERDER, email: "judith", wachtwoord: "", bevestigd: true, beheerder: true },
+      { id: "proef-voorbeeldouder", email: "", wachtwoord: "", bevestigd: true, beheerder: false },
     ],
     profielen: [
       { id: "proef-voorbeeldouder", voornaam: "Sanne", achternaam: "Voorbeeld", telefoon: "06 12 34 56 78", straat_huisnummer: null, postcode: null, woonplaats: null },
