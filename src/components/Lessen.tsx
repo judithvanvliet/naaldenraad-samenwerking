@@ -1,5 +1,6 @@
 import Fotostrook from "./Fotostrook";
 import { fotoUrl, useLesblokken, type Lesblok } from "@/lib/lesblokken";
+import { BOEKEN_ZICHTBAAR } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 // Kaartbreedte per aantal kolommen (gap-5 = 1,25rem). Tailwind heeft de klassen letterlijk nodig.
@@ -65,6 +66,27 @@ const Lessen = () => {
           <p className="m-0 rounded-2xl border border-roze bg-white p-6 text-center font-semibold text-aubergine">
             Het lesaanbod volgt binnenkort.
           </p>
+        )}
+
+        {BOEKEN_ZICHTBAAR && (
+          <div className="flex flex-col items-center gap-4 rounded-2xl border border-roze bg-white p-6 text-center sm:flex-row sm:justify-between sm:text-left">
+            <div className="flex flex-col gap-1">
+              <h3 className="m-0 text-[1.1875rem] font-bold text-aubergine">Kies je les in de agenda</h3>
+              <p className="m-0 text-gedempt">
+                Je ziet per les hoeveel plekken er vrij zijn en je betaalt meteen online. Met een account vind je je lessen en
+                facturen terug op één plek.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-center gap-3">
+              <a href="/boeken" className="knop-primair no-underline">Naar de agenda</a>
+              <a
+                href="/account"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-aubergine px-5 font-semibold text-aubergine no-underline hover:bg-aubergine hover:text-white"
+              >
+                Mijn account
+              </a>
+            </div>
+          </div>
         )}
 
         <Fotostrook />

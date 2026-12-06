@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
 import KinderenAanmelden from "@/components/boeken/KinderenAanmelden";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
+import { supabase } from "@/integrations/supabase/client";
+import { useSessie } from "@/lib/account";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import {
   BoekFout,
@@ -14,6 +16,7 @@ import {
   dagKort,
   euro,
   haalAanbod,
+  haalEnKoppelAccount,
   haalOverzicht,
   isGratisKinderles,
   koopKaart,
@@ -36,14 +39,27 @@ type Keuze = BetaalKeuze | { soort: "kinderen"; les: Lesmoment };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Wie is ingelogd: de boeking komt dan op het e-mailadres van het account, zodat hij in Mijn account staat. */
+type Ingelogd = { voornaam: string; email: string };
+
 /**
  * Naam en e-mailadres vragen, daarna door naar Mollie.
  * In proefmodus (alleen lokaal) gaat het via de oude route naar het nagebootste betaalscherm.
  */
-const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: BetaalKeuze; proefmodus: boolean; onSluit: () => void }) => {
+const Afrekenen = ({
+  keuze,
+  proefmodus,
+  ingelogd,
+  onSluit,
+}: {
+  keuze: BetaalKeuze;
+  proefmodus: boolean;
+  ingelogd: Ingelogd | null;
+  onSluit: () => void;
+}) => {
   const navigeer = useNavigate();
-  const [voornaam, setVoornaam] = useState("");
-  const [email, setEmail] = useState("");
+  const [voornaam, setVoornaam] = useState(ingelogd?.voornaam ?? "");
+  const [email, setEmail] = useState(ingelogd?.email ?? "");
   const [honing, setHoning] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
@@ -115,8 +131,27 @@ const Afrekenen = ({ keuze, proefmodus, onSluit }: { keuze: BetaalKeuze; proefmo
       </div>
       <div className="flex flex-col gap-[0.35rem]">
         <label htmlFor="boek-mail" className="font-bold">E-mailadres</label>
-        <input id="boek-mail" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="invoer" />
-        <span className="text-[0.9375rem] text-gedempt">Op dit adres staan straks je lessen en je strippen.</span>
+        <input
+          id="boek-mail"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          value={email}
+          readOnly={!!ingelogd}
+          aria-describedby="boek-mail-uitleg"
+          onChange={(e) => setEmail(e.target.value)}
+          className={ingelogd ? "invoer bg-creme text-gedempt" : "invoer"}
+        />
+        <span id="boek-mail-uitleg" className="text-[0.9375rem] text-gedempt">
+          {ingelogd ? (
+            "Je bent ingelogd. De boeking en de factuur komen in je account te staan."
+          ) : (
+            <>
+              Op dit adres staan straks je lessen en je strippen. Heb je een account? <Link to="/inloggen?na=/boeken">Log dan eerst in</Link>,
+              dan vind je je lessen en facturen daar terug.
+            </>
+          )}
+        </span>
       </div>
       {/* Honeypot: onzichtbaar voor mensen, bots vullen het in. */}
       <div className="sr-only-veld" aria-hidden="true">
@@ -137,7 +172,29 @@ const Boeken = () => {
   useNoindex("Lessen boeken – Naald&Raad");
   const [aanbod, setAanbod] = useState<Aanbod | null>(null);
   const [mijn, setMijn] = useState<Overzicht | null>(null);
-  const [code] = useState(() => onthoudenCode());
+  const [code, setCode] = useState(() => onthoudenCode());
+  const sessie = useSessie();
+  const [ingelogd, setIngelogd] = useState<Ingelogd | null>(null);
+
+  // Ingelogd: naam en adres alvast invullen, en de strippen van het account tonen ook als de link uit de mail
+  // niet op dit apparaat is geopend.
+  useEffect(() => {
+    if (!sessie?.user.email) return setIngelogd(null);
+    let actief = true;
+    const email = sessie.user.email.toLowerCase();
+    supabase.from("profielen").select("voornaam").eq("id", sessie.user.id).maybeSingle().then(({ data }) => {
+      if (actief) setIngelogd({ voornaam: (data as { voornaam: string } | null)?.voornaam ?? "", email });
+    });
+    haalEnKoppelAccount(sessie.access_token)
+      .then(() => {
+        // De code van het account, of geen als de link op dit apparaat van iemand anders was.
+        if (actief) setCode(onthoudenCode());
+      })
+      .catch(() => undefined);
+    return () => {
+      actief = false;
+    };
+  }, [sessie]);
   const [keuze, setKeuze] = useState<Keuze | null>(null);
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
@@ -208,7 +265,13 @@ const Boeken = () => {
         />
       )}
       {keuze && keuze.soort !== "kinderen" && (
-        <Afrekenen keuze={keuze} proefmodus={aanbod?.proefmodus ?? false} onSluit={() => setKeuze(null)} />
+        <Afrekenen
+          key={ingelogd?.email ?? "gast"}
+          keuze={keuze}
+          proefmodus={aanbod?.proefmodus ?? false}
+          ingelogd={ingelogd}
+          onSluit={() => setKeuze(null)}
+        />
       )}
 
       {mijn && !keuze && (

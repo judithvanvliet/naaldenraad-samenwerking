@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AuthError, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { onthoudCode } from "@/lib/boeken";
 
 // Alles rond het ouderaccount: sessie, invoercontrole en foutmeldingen die niet verraden of een adres bestaat.
 
@@ -28,7 +29,11 @@ export function useSessie(): Session | null | undefined {
   const [sessie, setSessie] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessie(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSessie(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      // Uitgelogd, op welke pagina ook: de link naar Mijn lessen blijft niet op het apparaat achter.
+      if (e === "SIGNED_OUT") onthoudCode(null);
+      setSessie(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
   return sessie;

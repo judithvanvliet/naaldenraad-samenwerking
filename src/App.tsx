@@ -13,6 +13,7 @@ const Registreren = lazy(() => import("./pages/Registreren"));
 const WachtwoordVergeten = lazy(() => import("./pages/WachtwoordVergeten"));
 const WachtwoordNieuw = lazy(() => import("./pages/WachtwoordNieuw"));
 const Account = lazy(() => import("./pages/Account"));
+const Factuur = lazy(() => import("./pages/Factuur"));
 // Boeken en betalen: alleen bereikbaar via het eigen adres, nog niet gelinkt vanaf de site.
 const Boeken = lazy(() => import("./pages/Boeken"));
 const Betalen = lazy(() => import("./pages/Betalen"));
@@ -37,6 +38,7 @@ const App = () => (
         <Route path="/wachtwoord-vergeten" element={<WachtwoordVergeten />} />
         <Route path="/wachtwoord-nieuw" element={<WachtwoordNieuw />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/account/factuur/:nummer" element={<Factuur />} />
         <Route path="/boeken" element={<Boeken />} />
         <Route path="/boeken/betalen/:id" element={<Betalen />} />
         <Route path="/mijn/:code" element={<MijnLessen />} />

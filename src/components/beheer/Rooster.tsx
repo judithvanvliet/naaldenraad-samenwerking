@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { dag, tijd } from "@/lib/boeken";
 import { cn } from "@/lib/utils";
+import Kalender, { type KalenderLes } from "@/components/beheer/Kalender";
 
 // Rooster en deelnemerslijst in /beheer (demo boeken en betalen).
 // Lezen en de twee handelingen (niet gekomen, les verplaatsen) lopen via functies in de database;
@@ -36,6 +37,11 @@ const Rooster = () => {
   const [bezig, setBezig] = useState(false);
   const [nieuw, setNieuw] = useState({ soort: "", datum: "", tijd: "19:30", plekken: "" });
 
+  // Telt op bij elke keer laden, zodat de kalender dan ook ververst.
+  const [versie, setVersie] = useState(0);
+  const formulier = useRef<HTMLFormElement>(null);
+  const soortVeld = useRef<HTMLSelectElement>(null);
+
   const laad = useCallback(async () => {
     const [r, s] = await Promise.all([
       supabase.rpc("beheer_rooster"),
@@ -44,6 +50,7 @@ const Rooster = () => {
     if (r.error || s.error) return setFout("Het rooster laadt niet. Probeer het later opnieuw.");
     setMomenten((r.data ?? []) as Moment[]);
     setSoorten((s.data ?? []) as Lessoort[]);
+    setVersie((v) => v + 1);
   }, []);
 
   useEffect(() => {
@@ -94,22 +101,49 @@ const Rooster = () => {
     );
   };
 
+  // Vanuit de kalender: scrollen zonder animatie als iemand dat zo heeft ingesteld.
+  const inBeeld = (el: HTMLElement | null, focus: HTMLElement | null) => {
+    if (!el) return;
+    const rustig = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    focus?.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: rustig ? "auto" : "smooth", block: "center" });
+  };
+
+  /** Een lege dag in de kalender: de datum staat klaar in het formulier "Les toevoegen". */
+  const dagGekozen = (datum: string) => {
+    setFout("");
+    setNieuw((n) => ({ ...n, datum }));
+    inBeeld(formulier.current, soortVeld.current);
+  };
+
+  /** Een les in de kalender: die klapt open in de lijst. Buiten het venster van het rooster staat hij daar niet. */
+  const lesGekozen = (les: KalenderLes) => {
+    if (!(momenten ?? []).some((m) => m.id === les.id)) return false;
+    setOpen(les.id);
+    const rij = document.getElementById(`les-${les.id}`);
+    inBeeld(rij, rij?.querySelector("button") ?? null);
+    return true;
+  };
+
   return (
     <div className={`${kaart} flex flex-col gap-5`}>
       <div className="flex flex-col gap-1">
         <h2 className="kop-h2">Rooster en deelnemers</h2>
-        <p className="m-0 text-gedempt">De lessen van de komende weken. Tik op een les voor de deelnemerslijst.</p>
+        <p className="m-0 text-gedempt">Je lessen per maand en de deelnemers van de komende weken. Tik op een lege dag om een les toe te voegen, of op een les voor de deelnemerslijst.</p>
       </div>
 
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
       {momenten === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
 
+      <Kalender momenten={momenten} versie={versie} onKiesDag={dagGekozen} onKiesLes={lesGekozen} />
+
+      <h3 className="m-0 text-[1.1875rem] font-bold">Lijst met deelnemers</h3>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {(momenten ?? []).map((m) => {
           const isOpen = open === m.id;
           return (
-            <li key={m.id} className={cn("rounded-2xl border border-roze bg-creme", m.status === "afgezegd" && "opacity-70")}>
+            <li key={m.id} id={`les-${m.id}`} className={cn("rounded-2xl border border-roze bg-creme", m.status === "afgezegd" && "opacity-70")}>
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -144,9 +178,19 @@ const Rooster = () => {
                               : `${d.email} · ${d.betaalwijze === "strip" ? "strip" : d.betaalwijze === "cursus" ? "cursus" : "losse les"}`}
                           </span>
                         </span>
-                        {d.status === "geboekt" && m.status === "gepland" && (
-                          <button type="button" disabled={bezig} onClick={() => nietGekomen(d)} className={knopKlein}>Niet gekomen</button>
-                        )}
+                        <span className="flex flex-wrap gap-2">
+                          {/* Opent het eigen mailprogramma van de beheerder; er gaat niets via de site. */}
+                          <a
+                            href={`mailto:${d.email}?subject=${encodeURIComponent(`${m.les} bij Naald&Raad`)}`}
+                            aria-label={`Mail ${d.ouder ?? d.voornaam}`}
+                            className={`${knopKlein} no-underline`}
+                          >
+                            Mail
+                          </a>
+                          {d.status === "geboekt" && m.status === "gepland" && (
+                            <button type="button" disabled={bezig} onClick={() => nietGekomen(d)} className={knopKlein}>Niet gekomen</button>
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -175,12 +219,12 @@ const Rooster = () => {
         })}
       </ul>
 
-      <form onSubmit={voegToe} noValidate className="flex flex-col gap-3 rounded-2xl border border-roze p-4">
+      <form ref={formulier} onSubmit={voegToe} noValidate className="flex flex-col gap-3 rounded-2xl border border-roze p-4">
         <h3 className="m-0 text-[1.1875rem] font-bold">Les toevoegen</h3>
         <div className="flex flex-wrap gap-3">
           <label className="flex min-w-[12rem] flex-1 flex-col gap-1 font-bold">
             Les
-            <select value={nieuw.soort} onChange={(e) => setNieuw({ ...nieuw, soort: e.target.value })} className="invoer font-normal">
+            <select ref={soortVeld} value={nieuw.soort} onChange={(e) => setNieuw({ ...nieuw, soort: e.target.value })} className="invoer font-normal">
               <option value="">Kies een les</option>
               {soorten.map((s) => (
                 <option key={s.id} value={s.id}>{s.naam}</option>

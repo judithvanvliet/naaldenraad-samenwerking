@@ -6,7 +6,11 @@ import {
   ALGEMENE_FOUT, POSTCODE_RE, TELEFOON_RE, kaart, knopSecundair, linkKnop, useSessie, type Kind, type Profiel,
 } from "@/lib/account";
 import { haalDoel } from "@/lib/doel";
-import { BoekFout, dagEnTijd, haalKinderaanmeldingen, zegKinderaanmeldingAf, type Kinderaanmelding } from "@/lib/boeken";
+import {
+  BoekFout, dagEnTijd, haalEnKoppelAccount, haalFacturen, haalKinderaanmeldingen, onthoudCode, zegKinderaanmeldingAf,
+  type AccountOverzicht, type Factuur, type Kinderaanmelding,
+} from "@/lib/boeken";
+import { FacturenBlok, MijnLessenBlok } from "@/components/account/LessenEnFacturen";
 
 // ---------------------------------------------------------------------------------------------
 const Gegevens = ({ profiel, onOpgeslagen }: { profiel: Profiel; onOpgeslagen: (p: Profiel) => void }) => {
@@ -168,6 +172,8 @@ const Account = () => {
   const [profiel, setProfiel] = useState<Profiel | null | undefined>(undefined);
   const [kinderen, setKinderen] = useState<Kind[]>([]);
   const [aanmeldingen, setAanmeldingen] = useState<Kinderaanmelding[]>([]);
+  const [overzicht, setOverzicht] = useState<AccountOverzicht | null>(null);
+  const [facturen, setFacturen] = useState<Factuur[]>([]);
   const [fout, setFout] = useState("");
 
   useEffect(() => {
@@ -194,6 +200,15 @@ const Account = () => {
       } catch {
         /* zonder overzicht werkt de rest van de pagina gewoon */
       }
+      // Lessen, kaarten en facturen die op het e-mailadres van dit account staan.
+      try {
+        // Koppelt het account aan de klant als de link uit de mail op dit apparaat is geopend.
+        const o = await haalEnKoppelAccount(sessie.access_token);
+        setOverzicht(o);
+        setFacturen(await haalFacturen(sessie.access_token));
+      } catch {
+        /* bijvoorbeeld een account dat nog niet bevestigd is: dan blijven deze blokken weg */
+      }
     }
   }, [sessie]);
 
@@ -203,6 +218,7 @@ const Account = () => {
 
   const uitloggen = async () => {
     await supabase.auth.signOut();
+    onthoudCode(null); // op een gedeeld apparaat blijft de link naar Mijn lessen niet achter
     navigate("/", { replace: true });
   };
 
@@ -219,14 +235,19 @@ const Account = () => {
       ) : (
         <>
           <p className="m-0 text-lg">Hallo {profiel.voornaam}.</p>
-          <section className={`${kaart} flex flex-col gap-3`} aria-labelledby="kop-lessen">
-            <h2 id="kop-lessen" className="kop-h2">Lessen boeken</h2>
-            <p className="m-0">
-              Een les of strippenkaart boek je via de agenda. Na het betalen krijg je een mail met je eigen link naar Mijn lessen.
-              Voor een gratis workshop meld je je kind aan in de agenda, met dit account.
-            </p>
-            <Link to="/boeken" className={`${knopSecundair} self-start`}>Naar de agenda</Link>
-          </section>
+          {overzicht ? (
+            <MijnLessenBlok overzicht={overzicht} />
+          ) : (
+            <section className={`${kaart} flex flex-col gap-3`} aria-labelledby="kop-lessen">
+              <h2 id="kop-lessen" className="kop-h2">Lessen boeken</h2>
+              <p className="m-0">
+                Een les of strippenkaart boek je via de agenda. Na het betalen krijg je een mail met je eigen link naar Mijn lessen.
+                Voor een gratis workshop meld je je kind aan in de agenda, met dit account.
+              </p>
+              <Link to="/boeken" className={`${knopSecundair} self-start`}>Naar de agenda</Link>
+            </section>
+          )}
+          {overzicht && <FacturenBlok facturen={facturen} />}
           <Aanmeldingen token={sessie.access_token} lijst={aanmeldingen} onWijzig={laad} />
           <Kinderen kinderen={kinderen} onWijzig={laad} />
           <Gegevens profiel={profiel} onOpgeslagen={setProfiel} />

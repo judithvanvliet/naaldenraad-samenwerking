@@ -1,3 +1,4 @@
+import { BOEKEN_ZICHTBAAR } from "@/lib/config";
 import { BEDRIJF } from "@/lib/inhoud";
 
 export const InstagramIcoon = () => (
@@ -20,6 +21,7 @@ const Kopbalk = () => (
       <nav aria-label="Hoofdmenu" className="flex flex-wrap items-center gap-x-6 gap-y-1 font-bold">
         <a href="#lessen" className={menuLink}>Lessen</a>
         <a href="#over" className={menuLink}>Over Judith</a>
+        {BOEKEN_ZICHTBAAR && <a href="/boeken" className={menuLink}>Agenda en boeken</a>}
         <a href="/account" className={menuLink}>Inloggen</a>
         <a
           href="#aanmelden"

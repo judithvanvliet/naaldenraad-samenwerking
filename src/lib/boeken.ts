@@ -149,6 +149,62 @@ export const haalKinderaanmeldingen = (token: string) => rpc<Kinderaanmelding[]>
 export const zegKinderaanmeldingAf = (token: string, boeking: string) =>
   rpc<null>("zeg_kinderaanmelding_af", { p_boeking: boeking }, token);
 
+// Het account is via het bevestigde e-mailadres gekoppeld aan de klant uit het boekenmodel (migratie 20261206000100).
+/** Lessen en kaarten van het ingelogde account. `klant` is false zolang er op dit adres nog niets is geboekt. */
+export type AccountOverzicht = ({ klant: true; toegangscode: string } & Overzicht) | { klant: false; te_koppelen: boolean };
+
+export type Factuur = {
+  nummer: string;
+  datum: string;
+  naam: string;
+  omschrijving: string;
+  bedrag_cent: number;
+  btw_regeling: "onbekend" | "kor" | "btw";
+  btw_percentage: number | null;
+  btw_cent: number | null;
+  verkoper: {
+    handelsnaam: string;
+    straat_huisnummer: string | null;
+    postcode: string | null;
+    plaats: string | null;
+    kvk: string | null;
+    btw_id: string | null;
+  };
+  betaling_status: Betaling["status"];
+};
+
+/** Een volledige factuur heeft de gegevens van de verkoper en een bekende btw-regeling. Anders is het een betaalbewijs. */
+export const isVolledigeFactuur = (f: Factuur) =>
+  f.btw_regeling !== "onbekend" &&
+  !!f.verkoper.kvk &&
+  !!f.verkoper.straat_huisnummer &&
+  !!f.verkoper.postcode &&
+  !!f.verkoper.plaats &&
+  (f.btw_regeling === "kor" || !!f.verkoper.btw_id);
+
+export const haalAccountOverzicht = (token: string) => rpc<AccountOverzicht>("mijn_account_overzicht", {}, token);
+export const haalFacturen = (token: string) => rpc<Factuur[]>("mijn_facturen", {}, token);
+
+/**
+ * Brengt het account en de link naar Mijn lessen op dit apparaat met elkaar in lijn.
+ * Staat hier een link uit de mail, dan koppelt die het account aan de klant (de database controleert dat het adres
+ * gelijk is). Hoort de link bij iemand anders, dan vergeten we hem: zo ziet een volgende gebruiker op een gedeeld
+ * apparaat nooit de strippen van de vorige.
+ */
+export async function haalEnKoppelAccount(token: string): Promise<AccountOverzicht> {
+  const lokaal = onthoudenCode();
+  if (lokaal) {
+    try {
+      await rpc("koppel_account", { p_code: lokaal }, token);
+    } catch (err) {
+      if (err instanceof BoekFout && err.code === "niet_te_koppelen") onthoudCode(null);
+    }
+  }
+  const o = await haalAccountOverzicht(token);
+  if (o.klant) onthoudCode(o.toegangscode);
+  return o;
+}
+
 /** Soort aankoop zoals de Edge Function betaling-starten die kent. */
 export type BetaalSoort = "losse_les" | "strippenkaart" | "cursus";
 
