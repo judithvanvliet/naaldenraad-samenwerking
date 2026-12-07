@@ -4,6 +4,10 @@
 -- Elke regel "OK ..." is een geslaagde controle; een fout stopt het script.
 begin;
 
+-- De test begint bij lege bedrijfsgegevens, ook als ze lokaal al zijn ingevuld (snippet 2026-12-08). De rollback zet ze terug.
+update public.bedrijfsgegevens set straat_huisnummer = null, postcode = null, plaats = null, kvk = null, btw_id = null,
+  btw_regeling = 'onbekend', btw_percentage = 21.0;
+
 create or replace function pg_temp.verwacht(ok boolean, wat text) returns void language plpgsql as $$
 begin
   if not coalesce(ok, false) then raise exception 'MISLUKT: %', wat; end if;

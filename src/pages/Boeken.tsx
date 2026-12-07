@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
 import KinderenAanmelden from "@/components/boeken/KinderenAanmelden";
@@ -196,6 +196,11 @@ const Boeken = () => {
     };
   }, [sessie]);
   const [keuze, setKeuze] = useState<Keuze | null>(null);
+  // Twee delen: lessen inboeken, en strippenkaarten of cursussen kopen. Het deel staat in de url (?deel=kopen),
+  // zodat een link vanaf de site of uit een mail meteen op het goede deel opent.
+  const [params, setParams] = useSearchParams();
+  const deel: "lessen" | "kopen" = params.get("deel") === "kopen" ? "kopen" : "lessen";
+  const kiesDeel = (d: "lessen" | "kopen") => setParams(d === "kopen" ? { deel: "kopen" } : {}, { replace: true });
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
   const [bezig, setBezig] = useState("");
@@ -294,13 +299,50 @@ const Boeken = () => {
       <p role="status" className={melding ? `${kaart} m-0 font-semibold text-aubergine` : "sr-only"}>{melding}</p>
 
       {!keuze && (
-        <>
+        <div role="tablist" aria-label="Wat wil je doen?" className="flex flex-wrap gap-2">
+          {(
+            [
+              ["lessen", "Lessen boeken"],
+              ["kopen", "Strippenkaart of cursus kopen"],
+            ] as const
+          ).map(([d, tekst]) => (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              id={`tab-${d}`}
+              aria-controls={`deel-${d}`}
+              aria-selected={deel === d}
+              onClick={() => kiesDeel(d)}
+              className={
+                deel === d
+                  ? "inline-flex min-h-[44px] cursor-pointer items-center rounded-full border-[1.5px] border-aubergine bg-aubergine px-5 font-semibold text-white"
+                  : knopSecundair
+              }
+            >
+              {tekst}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!keuze && deel === "lessen" && (
+        <div role="tabpanel" id="deel-lessen" aria-labelledby="tab-lessen" className="flex flex-col gap-6">
           <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="agenda-kop">
             <div className="flex flex-col gap-1">
               <h2 id="agenda-kop" className="kop-h2">Agenda</h2>
               <p className="m-0 text-gedempt">
                 Kies een les. Afzeggen of verzetten kan kosteloos tot {aanbod?.afzegtermijn_uren ?? 24} uur voor de les begint.
               </p>
+              {aanbod && (aanbod.kaarten.length > 0 || aanbod.cursussen.length > 0) && (
+                <p className="m-0 text-gedempt">
+                  Met strippen boeken of een hele cursus nemen? Die koop je onder{" "}
+                  <button type="button" onClick={() => kiesDeel("kopen")} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-aubergine underline">
+                    Strippenkaart of cursus kopen
+                  </button>
+                  .
+                </p>
+              )}
             </div>
             {!aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
             {aanbod && (
@@ -337,7 +379,14 @@ const Boeken = () => {
               />
             )}
           </section>
+        </div>
+      )}
 
+      {!keuze && deel === "kopen" && (
+        <div role="tabpanel" id="deel-kopen" aria-labelledby="tab-kopen" className="flex flex-col gap-6">
+          {aanbod && aanbod.kaarten.length === 0 && aanbod.cursussen.length === 0 && (
+            <p className={`${kaart} m-0`}>Er zijn op dit moment geen strippenkaarten of cursussen te koop.</p>
+          )}
           {aanbod && aanbod.cursussen.length > 0 && (
             <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="cursussen-kop">
               <div className="flex flex-col gap-1">
@@ -396,7 +445,7 @@ const Boeken = () => {
               </ul>
             </section>
           )}
-        </>
+        </div>
       )}
     </Kader>
   );

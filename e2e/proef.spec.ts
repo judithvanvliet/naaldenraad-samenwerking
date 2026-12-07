@@ -112,6 +112,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
 
   // Strippenkaart kopen en daarmee de volgende les boeken.
   await page.goto("./#/boeken");
+  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
   await page.getByRole("listitem").filter({ hasText: "Strippenkaart 5 lessen" }).first().getByRole("button", { name: "Kopen" }).click();
   await page.getByRole("button", { name: "Naar betalen" }).click();
   await page.getByRole("button", { name: "Betaling geslaagd" }).click();
@@ -166,6 +167,10 @@ test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislu
   await expect(kids.first()).toContainText("Nog 6 plekken");
 
   // De cursus als geheel: zes lessen in Mijn lessen, niet zelf af te zeggen.
+  // Lessen boeken en kopen staan in twee delen; de agenda is het eerste deel.
+  await expect(page.getByRole("tab", { name: "Lessen boeken" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
+  await expect(page.getByRole("heading", { name: "Agenda" })).toBeHidden();
   await page.getByRole("button", { name: "Boek de cursus" }).click();
   await betaal("Betaling geslaagd");
   await expect(page.getByRole("heading", { name: "Je cursus is geboekt" })).toBeVisible();
