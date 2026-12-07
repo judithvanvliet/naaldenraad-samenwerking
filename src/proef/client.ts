@@ -53,6 +53,7 @@ class Vraag implements PromiseLike<Antwoord<unknown>> {
   private soort: "select" | "insert" | "update" | "delete" = "select";
   private terug = false;
   private filters: [string, unknown][] = [];
+  private grenzen: ((r: Rij) => boolean)[] = [];
   private volgorde: { kolom: string; op: boolean } | null = null;
   private enkel: "single" | "maybe" | null = null;
   private waarden: Rij | Rij[] = {};
@@ -82,6 +83,15 @@ class Vraag implements PromiseLike<Antwoord<unknown>> {
     this.filters.push([kolom, waarde]);
     return this;
   }
+  // De kalender in het beheer vraagt de lessen van één maand op.
+  gte(kolom: string, waarde: string) {
+    this.grenzen.push((r) => String(r[kolom]) >= waarde);
+    return this;
+  }
+  lt(kolom: string, waarde: string) {
+    this.grenzen.push((r) => String(r[kolom]) < waarde);
+    return this;
+  }
   order(kolom: string, opties?: { ascending?: boolean }) {
     this.volgorde = { kolom, op: opties?.ascending !== false };
     return this;
@@ -96,7 +106,7 @@ class Vraag implements PromiseLike<Antwoord<unknown>> {
   }
 
   private voer(): Antwoord<unknown> {
-    const past = (r: Rij) => this.filters.every(([k, w]) => r[k] === w);
+    const past = (r: Rij) => this.filters.every(([k, w]) => r[k] === w) && this.grenzen.every((g) => g(r));
     try {
       let rijen: Rij[];
       if (this.soort === "select") rijen = lees(this.tabel, uid()).filter(past);

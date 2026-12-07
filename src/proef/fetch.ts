@@ -35,7 +35,7 @@ export function installeer() {
     }
     if (pad.startsWith("/rest/v1/")) return json([]); // lesblokken en sitefotos: leeg, de site toont dan haar vaste tekst
     if (pad.startsWith("/functions/v1/")) {
-      return json({ ok: false, code: "niet_in_proef", fout: "Dit kan niet in de proefversie. Hier probeer je alleen het aanmelden voor de gratis workshop." }, 400);
+      return json({ ok: false, code: "niet_in_proef", fout: "Dit kan niet in de proefversie." }, 400);
     }
     return json({ message: "niet in de proefversie" }, 404);
   };
