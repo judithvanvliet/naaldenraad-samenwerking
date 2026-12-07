@@ -12,7 +12,8 @@ const Factuur = () => {
   const sessie = useSessie();
   const navigate = useNavigate();
   const [factuur, setFactuur] = useState<FactuurType | null | undefined>(undefined);
-  useNoindex(`Factuur ${nummer ?? ""} – Naald&Raad`);
+  // De titel is ook de bestandsnaam bij opslaan als pdf: dezelfde naam als de kop van het stuk.
+  useNoindex(`${factuur ? stukNaam(factuur) : "Betaling"} ${nummer ?? ""} – Naald&Raad`);
 
   useEffect(() => {
     if (sessie === null) navigate(`/inloggen?na=/account/factuur/${nummer ?? ""}`, { replace: true });

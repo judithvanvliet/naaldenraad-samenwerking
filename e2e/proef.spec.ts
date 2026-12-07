@@ -107,6 +107,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await expect(facturen.getByRole("listitem")).toContainText("€ 35,00");
   await facturen.getByRole("link", { name: "Bekijken en afdrukken" }).click();
   await expect(page.getByText(`Nummer ${nummer}`)).toBeVisible();
+  await expect(page).toHaveTitle(`Betaalbewijs ${nummer} – Naald&Raad`);
   await expect(page.getByRole("button", { name: "Afdrukken of opslaan als pdf" })).toBeVisible();
 
   // Strippenkaart kopen en daarmee de volgende les boeken.
