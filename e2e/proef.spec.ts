@@ -187,7 +187,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Aanmeldingen" }).click();
   await expect(page.getByRole("button", { name: "Aanmeldingen", expanded: true })).toBeVisible();
-  for (const blok of ["Rooster en deelnemers", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
+  for (const blok of ["Rooster en deelnemers", "Mail", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
     await page.getByRole("button", { name: blok, exact: true, expanded: false }).click();
   }
   await expect(page.getByRole("heading", { name: "Kalender" })).toBeVisible();
@@ -197,6 +197,56 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await expect(page.getByRole("button", { name: "Foto's op de site", expanded: true })).toBeVisible();
 
   expect(extern, "geen verzoeken buiten de proefsite").toEqual([]);
+});
+
+test("Judith leest mail, antwoordt, haalt nieuwe mail op en handelt een gesprek af", async ({ page }) => {
+  // Eerst breed, met lijst en gesprek naast elkaar; de telefoonweergave komt aan het eind.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./#/beheer");
+  await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
+  const mailKop = page.getByRole("button", { name: "Mail", exact: true });
+  await expect(mailKop).toHaveAccessibleDescription(/1 gesprek met nieuwe mail/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Mail" }).click();
+  await expect(mailKop).toHaveAttribute("aria-expanded", "true");
+
+  const gesprekken = page.getByRole("list", { name: "Gesprekken" });
+  // Afgehandelde mail staat standaard niet in de lijst.
+  await expect(gesprekken.getByRole("button")).toHaveCount(1);
+  await gesprekken.getByRole("button", { name: /Kids Studio/ }).click();
+  await expect(page.getByRole("heading", { name: "Stof meenemen naar de Kids Studio?" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Berichten" })).toContainText("Moet ze zelf stof meenemen");
+  await expect(mailKop).not.toHaveAccessibleDescription(/nieuwe mail/);
+
+  await page.getByRole("button", { name: "Versturen" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Schrijf eerst een antwoord.");
+  await page.getByLabel("Je antwoord").fill("Hoi Sanne,\nEr is genoeg stof, ze hoeft niets mee te nemen.\nJudith");
+  await page.getByRole("button", { name: "Versturen" }).click();
+  await expect(page.getByText("In de proefversie gaat er geen mail weg.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Berichten" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Berichten" })).toContainText("ze hoeft niets mee te nemen");
+
+  await page.getByRole("button", { name: "Nieuwe mail ophalen" }).click();
+  await expect(page.getByText(/1 nieuw bericht opgehaald\. 1 mail van onbekende adressen staat alleen in je gewone mailbox\./)).toBeVisible();
+  await expect(gesprekken.getByRole("button")).toHaveCount(2);
+  await page.getByRole("button", { name: "Nieuwe mail ophalen" }).click();
+  await expect(page.getByText("Geen nieuwe mail.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Markeer als afgehandeld" }).click();
+  await expect(page.getByText("Het gesprek is afgehandeld.")).toBeVisible();
+  await expect(gesprekken.getByRole("button", { name: /Kids Studio/ })).toBeHidden();
+  await page.getByLabel("Ook afgehandelde mail tonen").check();
+  await expect(gesprekken.getByRole("button")).toHaveCount(3);
+  await pastOpElkScherm(page, "Mail met een open gesprek");
+
+  // Op de telefoon staat de lijst of het gesprek in beeld, met een knop terug.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(gesprekken).toBeHidden();
+  await page.getByRole("button", { name: "Terug naar alle mail" }).click();
+  await expect(gesprekken).toBeVisible();
+  await gesprekken.getByRole("button", { name: /Strippenkaart/ }).click();
+  await expect(page.getByText("Met bijlage. Die staat alleen in je gewone mailbox.")).toBeVisible();
+  await pastOpElkScherm(page, "Mail op de telefoon");
 });
 
 test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislukte betaling geeft de plek vrij", async ({ page }) => {

@@ -1,6 +1,6 @@
 // Proefversie: vangt de losse fetch-aanroepen van de site op (boeken.ts, lesblokken, sitefotos,
 // Edge Functions en de controle op gelekte wachtwoorden). Er gaat geen verzoek naar buiten.
-import { ProefFout, db, rpc } from "./db";
+import { ProefFout, db, proefMailOphalen, proefMailVersturen, rpc } from "./db";
 
 export const PROEF_URL = "https://proef.invalid";
 
@@ -34,6 +34,15 @@ export function installeer() {
       }
     }
     if (pad.startsWith("/rest/v1/")) return json([]); // lesblokken en sitefotos: leeg, de site toont dan haar vaste tekst
+    if (pad === "/functions/v1/mail-ophalen" || pad === "/functions/v1/mail-versturen") {
+      try {
+        const b = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        return json(pad.endsWith("ophalen") ? proefMailOphalen(uidUit(init)) : proefMailVersturen(uidUit(init), b.gesprek, b.tekst));
+      } catch (e) {
+        const f = e instanceof ProefFout ? e : new ProefFout("onbekend", "Er ging iets mis.");
+        return json({ ok: false, code: f.code, fout: f.message }, 400);
+      }
+    }
     if (pad.startsWith("/functions/v1/")) {
       return json({ ok: false, code: "niet_in_proef", fout: "Dit kan niet in de proefversie." }, 400);
     }

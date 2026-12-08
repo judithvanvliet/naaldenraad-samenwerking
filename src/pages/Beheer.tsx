@@ -8,6 +8,7 @@ import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
 import Rooster from "@/components/beheer/Rooster";
+import Mail from "@/components/beheer/Mail";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
@@ -242,6 +243,7 @@ const Overzicht = () => {
 
 const BLOKKEN = [
   { id: "rooster", titel: "Rooster en deelnemers", uitleg: "Kalender per maand, wie er komt en een les toevoegen of verplaatsen." },
+  { id: "mail", titel: "Mail", uitleg: "Mail van cursisten en ouders lezen en beantwoorden." },
   { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
   { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },
   { id: "aanmeldingen", titel: "Aanmeldingen", uitleg: "Wie zich via het formulier op de site aanmeldde." },
@@ -253,6 +255,7 @@ type Stand = {
   volgende: { les: string; begint_op: string; bezet: number; plekken: number } | null;
   dezeWeek: number;
   aanmeldingen: number | null;
+  ongelezen: number | null;
 };
 
 /** Korte stand voor op de dichte blokken. Gaat iets mis, dan blijven de samenvattingen gewoon weg. */
@@ -264,7 +267,8 @@ function useStand() {
     Promise.all([
       supabase.rpc("beheer_rooster"),
       supabase.from("aanmeldingen").select("id"),
-    ]).then(([r, a]) => {
+      supabase.from("mail_gesprekken").select("ongelezen"),
+    ]).then(([r, a, m]) => {
       if (!actief) return;
       const nu = Date.now();
       const week = nu + 7 * 24 * 3600 * 1000;
@@ -275,6 +279,7 @@ function useStand() {
         volgende: r.error ? null : (komend[0] ?? null),
         dezeWeek: komend.filter((m) => new Date(m.begint_op).getTime() < week).length,
         aanmeldingen: a.error ? null : (a.data ?? []).length,
+        ongelezen: m.error ? null : ((m.data ?? []) as { ongelezen: number }[]).filter((g) => g.ongelezen > 0).length,
       });
     });
     return () => {
@@ -348,7 +353,7 @@ const Menu = ({ onGa, onAllesDicht, onUitloggen }: { onGa: (id: BlokId) => void;
 
 const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
   const { open, wissel, ga, alleDicht } = useOpenBlokken(["rooster"]);
-  const { stand } = useStand();
+  const { stand, ververs } = useStand();
 
   const samenvatting: Partial<Record<BlokId, string>> = {
     rooster: stand?.volgende
@@ -357,10 +362,12 @@ const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
         }`
       : undefined,
     aanmeldingen: stand?.aanmeldingen != null ? (stand.aanmeldingen === 1 ? "1 aanmelding" : `${stand.aanmeldingen} aanmeldingen`) : undefined,
+    mail: stand?.ongelezen ? (stand.ongelezen === 1 ? "1 gesprek met nieuwe mail" : `${stand.ongelezen} gesprekken met nieuwe mail`) : undefined,
   };
 
   const inhoud: Record<BlokId, ReactNode> = {
     rooster: <Rooster />,
+    mail: <Mail onVeranderd={ververs} />,
     lessen: <LesblokkenBeheer />,
     fotos: <FotosBeheer />,
     aanmeldingen: <Overzicht />,

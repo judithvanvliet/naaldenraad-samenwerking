@@ -54,8 +54,16 @@ export type Staat = {
   facturen: Factuur[];
   /** Welk account bij welke klant hoort (koppel_account). */
   koppelingen: { account_id: string; klant_id: string }[];
+  /** Mail in het beheer. Ontbreekt in een proef van vóór het mailblok; dan maakt proefMail() hem aan. */
+  mail?: ProefMail;
   sessie: string | null;
 };
+
+type ProefGesprek = { id: string; email: string; onderwerp: string; laatste_op: string; ongelezen: number; afgehandeld: boolean };
+type ProefBericht = {
+  id: string; gesprek_id: string; richting: "in" | "uit"; van: string; aan: string; onderwerp: string; datum: string; tekst: string; heeft_bijlage: boolean;
+};
+type ProefMail = { gesprekken: ProefGesprek[]; berichten: ProefBericht[]; opgehaald: boolean };
 
 /** De beheerder in de proef. Inloggen gaat met een knop (logInAlsBeheer), niet met adres en wachtwoord:
  *  de proef staat op de samenwerkingspagina, waar geen e-mailadressen in de bestanden mogen. */
@@ -743,9 +751,98 @@ export function rpc(naam: string, args: Record<string, unknown>, uid: string | n
       bewaar();
       return null;
     }
+    case "beheer_mail_markeer":
+      return mailMarkeer(uid, args.p_gesprek, args.p_gelezen, args.p_afgehandeld);
     default:
       return fout("niet_in_proef", "Dit kan niet in de proefversie.");
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mail (zoals de migratie 20261208000100_mail_postvak). Verzonnen voorbeelden zonder echte adressen:
+// de proef staat op de samenwerkingspagina, waar geen e-mailadressen in de bestanden mogen.
+// ---------------------------------------------------------------------------------------------
+const EIGEN = "naald&raad";
+
+function proefMail(): ProefMail {
+  if (staat.mail) return staat.mail;
+  const geleden = (uren: number) => new Date(Date.now() - uren * UUR_MS).toISOString();
+  const g1 = "proef-gesprek-kids";
+  const g2 = "proef-gesprek-strippen";
+  staat.mail = {
+    opgehaald: false,
+    gesprekken: [
+      { id: g1, email: "sanne.voorbeeld", onderwerp: "Stof meenemen naar de Kids Studio?", laatste_op: geleden(3), ongelezen: 1, afgehandeld: false },
+      { id: g2, email: "mark.voorbeeld", onderwerp: "Strippenkaart", laatste_op: geleden(50), ongelezen: 0, afgehandeld: true },
+    ],
+    berichten: [
+      {
+        id: "proef-mail-1", gesprek_id: g1, richting: "in", van: "sanne.voorbeeld", aan: EIGEN, onderwerp: "Stof meenemen naar de Kids Studio?",
+        datum: geleden(3), heeft_bijlage: false,
+        tekst: "Hoi Judith,\n\nFleur komt woensdag naar de Kids Studio. Moet ze zelf stof meenemen, of is er stof bij jou?\n\nGroetjes,\nSanne",
+      },
+      {
+        id: "proef-mail-2", gesprek_id: g2, richting: "in", van: "mark.voorbeeld", aan: EIGEN, onderwerp: "Strippenkaart",
+        datum: geleden(52), heeft_bijlage: true,
+        tekst: "Hallo,\n\nIk heb een strippenkaart gekocht, maar ik zie hem niet in mijn account. Hierbij het betaalbewijs.\n\nMark",
+      },
+      {
+        id: "proef-mail-3", gesprek_id: g2, richting: "uit", van: EIGEN, aan: "mark.voorbeeld", onderwerp: "Re: Strippenkaart",
+        datum: geleden(50), heeft_bijlage: false,
+        tekst: "Hoi Mark,\n\nDank je. Koppel je account met de link uit de bevestigingsmail, dan staat de kaart erbij.\n\nGroet,\nJudith",
+      },
+    ],
+  };
+  bewaar();
+  return staat.mail;
+}
+
+function alleenBeheer(uid: string | null) {
+  if (!isBeheerder(uid)) fout("geen_beheerder", "Alleen voor het beheer.");
+}
+
+function mailMarkeer(uid: string | null, gesprek: unknown, gelezen: unknown, afgehandeld: unknown) {
+  alleenBeheer(uid);
+  const g = proefMail().gesprekken.find((x) => x.id === gesprek);
+  if (g) {
+    if (gelezen === true) g.ongelezen = 0;
+    if (typeof afgehandeld === "boolean") g.afgehandeld = afgehandeld;
+    bewaar();
+  }
+  return null;
+}
+
+/** Nieuwe mail ophalen: de eerste keer komt er één voorbeeld bij, daarna is er niets nieuws. */
+export function proefMailOphalen(uid: string | null) {
+  alleenBeheer(uid);
+  const m = proefMail();
+  if (m.opgehaald) return { ok: true, opgeslagen: 0, overgeslagen: 0, meer: false };
+  const nu = new Date().toISOString();
+  const id = nieuwId();
+  m.gesprekken.push({ id, email: "lotte.voorbeeld", onderwerp: "Les verzetten", laatste_op: nu, ongelezen: 1, afgehandeld: false });
+  m.berichten.push({
+    id: nieuwId(), gesprek_id: id, richting: "in", van: "lotte.voorbeeld", aan: EIGEN, onderwerp: "Les verzetten", datum: nu, heeft_bijlage: false,
+    tekst: "Dag Judith,\n\nIk kan donderdag niet. Mag ik naar de les van de week erna?\n\nLotte",
+  });
+  m.opgehaald = true;
+  bewaar();
+  return { ok: true, opgeslagen: 1, overgeslagen: 1, meer: false };
+}
+
+/** Antwoorden: in de proef gaat er niets weg, het antwoord komt alleen in het gesprek. */
+export function proefMailVersturen(uid: string | null, gesprek: unknown, tekst: unknown) {
+  alleenBeheer(uid);
+  const g = proefMail().gesprekken.find((x) => x.id === gesprek);
+  if (!g) fout("gesprek_onbekend", "Dit gesprek bestaat niet.");
+  const t = typeof tekst === "string" ? tekst.replace(/\r\n?/g, "\n").trim() : "";
+  if (!t || t.length > 20000) fout("mail_tekst", "Schrijf een antwoord van hooguit 20.000 tekens.");
+  const nu = new Date().toISOString();
+  const onderwerp = /^\s*(re|antw)\s*:/i.test(g!.onderwerp) ? g!.onderwerp : `Re: ${g!.onderwerp}`;
+  proefMail().berichten.push({ id: nieuwId(), gesprek_id: g!.id, richting: "uit", van: EIGEN, aan: g!.email, onderwerp, datum: nu, tekst: t, heeft_bijlage: false });
+  g!.laatste_op = nu;
+  g!.ongelezen = 0;
+  bewaar();
+  return { ok: true, kopie: true, vastgelegd: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -764,6 +861,10 @@ export function lees(tabel: string, uid: string | null): Rij[] {
     case "lesmomenten":
       // De kalender in het beheer vraagt de lessoort erbij (lessoorten(naam, doelgroep)).
       return staat.lesmomenten.map((m) => ({ ...m, lessoorten: { naam: soort(m).naam, doelgroep: soort(m).doelgroep } }));
+    case "mail_gesprekken":
+      return isBeheerder(uid) ? proefMail().gesprekken : [];
+    case "mail_berichten":
+      return isBeheerder(uid) ? proefMail().berichten : [];
     default:
       return [];
   }
