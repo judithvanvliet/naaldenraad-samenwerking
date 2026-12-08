@@ -20,7 +20,6 @@ const TOESTEMMING =
   "Er staan geen herkenbare personen op deze foto, of ik heb hun schriftelijke toestemming (bij kinderen onder 16 jaar van de ouders).";
 const NIET_GEWIST = "maar de oude foto kon niet worden gewist en staat mogelijk nog online. Laat dit John direct weten.";
 
-const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
 const knopSecundair =
   "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-4 font-semibold text-aubergine hover:bg-aubergine hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-aubergine";
 const knopGevaar =
@@ -249,9 +248,8 @@ const FotosBeheer = () => {
   const aantalAan = (rijen ?? []).filter((r) => r.zichtbaar).length;
 
   return (
-    <div className={`${kaart} flex flex-col gap-5`}>
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h2 className="kop-h2">Foto's op de site</h2>
         <p className="m-0 text-gedempt">
           Deze foto's staan onder de lessen. De site past de opmaak zelf aan: 1 foto breed, 2 of 3 naast elkaar, vanaf 4
           een carrousel. Maximaal {MAX_FOTOS} foto's.

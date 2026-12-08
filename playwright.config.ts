@@ -13,7 +13,19 @@ export default defineConfig({
     timezoneId: "Europe/Amsterdam",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "desktop", use: { ...devices["Desktop Chrome"] } }],
+  // Standaard alleen Chrome. Met E2E_ALLE_BROWSERS=1 ook Safari-techniek (WebKit) als iPhone, iPad en Mac,
+  // en Chrome als Android-telefoon. WebKit moet daarvoor geïnstalleerd zijn (npx playwright install webkit).
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.E2E_ALLE_BROWSERS
+      ? [
+          { name: "iphone", use: { ...devices["iPhone 13"] } },
+          { name: "ipad", use: { ...devices["iPad (gen 7)"] } },
+          { name: "safari", use: { ...devices["Desktop Safari"] } },
+          { name: "android", use: { ...devices["Pixel 7"] } },
+        ]
+      : []),
+  ],
   webServer: process.env.E2E_BASIS
     ? undefined
     : {

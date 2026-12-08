@@ -22,7 +22,6 @@ type Deelnemer = {
 type Moment = { id: string; les: string; begint_op: string; status: "gepland" | "afgezegd"; plekken: number; bezet: number; deelnemers: Deelnemer[] };
 type Lessoort = { id: string; naam: string; max_deelnemers: number };
 
-const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
 const knopKlein =
   "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-4 text-[0.9375rem] font-semibold text-aubergine hover:bg-aubergine hover:text-white disabled:opacity-60";
 
@@ -126,11 +125,8 @@ const Rooster = () => {
   };
 
   return (
-    <div className={`${kaart} flex flex-col gap-5`}>
-      <div className="flex flex-col gap-1">
-        <h2 className="kop-h2">Rooster en deelnemers</h2>
-        <p className="m-0 text-gedempt">Je lessen per maand en de deelnemers van de komende weken. Tik op een lege dag om een les toe te voegen, of op een les voor de deelnemerslijst.</p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <p className="m-0 text-gedempt">Tik op een lege dag om een les toe te voegen, of op een les voor de deelnemerslijst.</p>
 
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>

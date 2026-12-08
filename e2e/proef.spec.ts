@@ -5,6 +5,23 @@ import { expect, test } from "@playwright/test";
 //   E2E_BASIS=http://localhost:8197/proef/ npx playwright test e2e/proef.spec.ts
 test.skip(!process.env.E2E_BASIS?.includes("/proef"), "alleen tegen de proefbuild");
 
+/** Telefoon, tablet, laptop en breed scherm: niets mag buiten beeld vallen (geen zijwaarts scrollen). */
+const SCHERMEN = [
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+];
+async function pastOpElkScherm(page: import("@playwright/test").Page, wat: string) {
+  for (const s of SCHERMEN) {
+    await page.setViewportSize(s);
+    const teBreed = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(teBreed, `${wat} op ${s.width} px breed: geen zijwaarts scrollen`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
 test("ouder registreert, meldt twee kinderen aan, meldt er een af; Judith ziet het rooster", async ({ page }) => {
   const extern: string[] = [];
   page.on("request", (r) => {
@@ -128,6 +145,21 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await expect(mijn.getByRole("list", { name: "Komende lessen" }).getByRole("listitem")).toHaveCount(2);
   await expect(mijn.getByRole("list", { name: "Strippenkaarten" })).toContainText("Strippenkaart 5 lessen");
   await expect(facturen.getByRole("listitem")).toHaveCount(2);
+  await pastOpElkScherm(page, "Mijn account");
+  // Op een breed scherm staan de blokken van het account in twee kolommen.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const links = await mijn.boundingBox();
+  const rechts = await page.getByRole("region", { name: "Mijn kinderen" }).boundingBox();
+  expect(rechts!.x, "kinderen staan naast de lessen").toBeGreaterThan(links!.x + links!.width);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`./#/account/factuur/${nummer}`);
+  await expect(page.getByText(`Nummer ${nummer}`)).toBeVisible();
+  await pastOpElkScherm(page, "Betaalbewijs");
+  await page.goto("./#/boeken");
+  await pastOpElkScherm(page, "Agenda");
+  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
+  await pastOpElkScherm(page, "Kopen");
+  await page.goto("./#/account");
   await page.getByRole("button", { name: "Uitloggen" }).click();
 
   // Judith: de kalender van januari toont de bezetting, en de deelnemer staat in de lijst.
@@ -146,6 +178,23 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   const rij = page.locator("li[id^='les-']").filter({ hasText: "Werken aan je eigen project" }).first();
   await expect(rij).toContainText("Bram");
   await expect(rij).toContainText("losse les");
+  await pastOpElkScherm(page, "Beheer met het rooster open");
+
+  // Dashboard: blokken open en dicht, en het menu brengt je naar een blok.
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Alle blokken sluiten" }).click();
+  await expect(page.getByRole("heading", { name: "Kalender" })).toBeHidden();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Aanmeldingen" }).click();
+  await expect(page.getByRole("button", { name: "Aanmeldingen", expanded: true })).toBeVisible();
+  for (const blok of ["Rooster en deelnemers", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
+    await page.getByRole("button", { name: blok, exact: true, expanded: false }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Kalender" })).toBeVisible();
+  await pastOpElkScherm(page, "Beheer met alle blokken open");
+  // Na herladen staan dezelfde blokken open.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Foto's op de site", expanded: true })).toBeVisible();
 
   expect(extern, "geen verzoeken buiten de proefsite").toEqual([]);
 });

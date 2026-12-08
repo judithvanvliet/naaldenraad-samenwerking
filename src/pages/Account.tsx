@@ -225,7 +225,7 @@ const Account = () => {
   if (!sessie || profiel === undefined) return <Kader titel="Mijn account"><p className="m-0">{fout || "Laden…"}</p></Kader>;
 
   return (
-    <Kader titel="Mijn account">
+    <Kader titel="Mijn account" breed>
       {params.get("wachtwoord") && <p role="status" className="m-0 font-semibold text-aubergine">Je nieuwe wachtwoord is opgeslagen.</p>}
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       {profiel === null ? (
@@ -235,6 +235,9 @@ const Account = () => {
       ) : (
         <>
           <p className="m-0 text-lg">Hallo {profiel.voornaam}.</p>
+          {/* Op een groot scherm twee kolommen: lessen en betalingen links, kinderen en gegevens rechts. */}
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-6">
           {overzicht ? (
             <MijnLessenBlok overzicht={overzicht} />
           ) : (
@@ -249,8 +252,12 @@ const Account = () => {
           )}
           {overzicht && <FacturenBlok facturen={facturen} />}
           <Aanmeldingen token={sessie.access_token} lijst={aanmeldingen} onWijzig={laad} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
           <Kinderen kinderen={kinderen} onWijzig={laad} />
           <Gegevens profiel={profiel} onOpgeslagen={setProfiel} />
+          </div>
+          </div>
         </>
       )}
       <div className="flex flex-wrap gap-3">

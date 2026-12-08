@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { useNoindex } from "@/lib/noindex";
 
 /** Gedeelde opmaak van de account- en boekpagina's: kop met navigatie en de inhoud op roze. */
-const Kader = ({ titel, children, ingelogd }: { titel: string; children: ReactNode; ingelogd?: boolean }) => {
+const Kader = ({ titel, children, ingelogd, breed }: { titel: string; children: ReactNode; ingelogd?: boolean; breed?: boolean }) => {
   useNoindex(`${titel} – Naald&Raad`);
   return (
     <div className="min-h-screen bg-roze px-4 py-8 sm:px-6 sm:py-10">
-      <main className="mx-auto flex max-w-[760px] flex-col gap-6">
+      {/* Formulieren blijven smal en leesbaar; Mijn account mag op een groot scherm breder, in twee kolommen. */}
+      <main className={`mx-auto flex flex-col gap-6 ${breed ? "max-w-[1100px]" : "max-w-[760px]"}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
           <h1 className="m-0 font-kop text-3xl font-medium text-magenta">{titel}</h1>
           <nav aria-label="Account" className="flex flex-wrap gap-x-5 font-semibold">

@@ -20,7 +20,6 @@ const ALGEMENE_FOUT = "Er ging iets mis. Probeer het later opnieuw.";
 const TOESTEMMING =
   "Er staan geen herkenbare personen op deze foto, of ik heb hun schriftelijke toestemming (bij kinderen onder 16 jaar van de ouders).";
 
-const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
 const knopSecundair =
   "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-4 font-semibold text-aubergine hover:bg-aubergine hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-aubergine";
 const knopGevaar =
@@ -290,9 +289,8 @@ const LesblokkenBeheer = () => {
   const volgendeVolgorde = Math.min(1000, Math.max(0, ...(rijen ?? []).map((r) => r.volgorde)) + 1);
 
   return (
-    <div className={`${kaart} flex flex-col gap-5`}>
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h2 className="kop-h2">Lessen op de site</h2>
         <p className="m-0 text-gedempt">
           Deze blokken staan onder "Wat je kunt verwachten". Wat aan staat, zie je op de site en als vinkje in het aanmeldformulier.
           Maximaal {MAX_BLOKKEN} blokken.

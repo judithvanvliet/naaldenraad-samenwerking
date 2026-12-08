@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Blok, { useOpenBlokken } from "@/components/beheer/Blok";
+import { dag, tijd } from "@/lib/boeken";
 import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -159,8 +161,7 @@ const WachtwoordInstellen = () => {
 
   if (!open) {
     return (
-      <div className={`${kaart} flex flex-col gap-3`}>
-        <h2 className="kop-h2">Wachtwoord</h2>
+      <div className="flex flex-col gap-3">
         {klaar && <p role="status" className="m-0 font-semibold text-aubergine">Je wachtwoord is opgeslagen. Voortaan kun je daarmee inloggen.</p>}
         <button type="button" onClick={() => { setOpen(true); setKlaar(false); }} className={`${knopSecundair} self-start`}>
           Wachtwoord instellen of wijzigen
@@ -170,8 +171,7 @@ const WachtwoordInstellen = () => {
   }
 
   return (
-    <form onSubmit={opslaan} noValidate className={`${kaart} flex flex-col gap-4`}>
-      <h2 className="kop-h2">Wachtwoord instellen</h2>
+    <form onSubmit={opslaan} noValidate className="flex max-w-[560px] flex-col gap-4">
       <p className="m-0 text-gedempt">Minstens {MIN_WACHTWOORD} tekens. Een zin van een paar woorden werkt goed en is makkelijk te onthouden.</p>
       <div className="flex flex-col gap-[0.35rem]">
         <label htmlFor="nieuw-wachtwoord" className="font-bold">Nieuw wachtwoord</label>
@@ -192,7 +192,7 @@ const WachtwoordInstellen = () => {
   );
 };
 
-const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
+const Overzicht = () => {
   const [rijen, setRijen] = useState<Aanmelding[] | null>(null);
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
@@ -226,12 +226,7 @@ const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
   };
 
   return (
-    <div className={`${kaart} flex flex-col gap-5`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="kop-h2">Aanmeldingen</h2>
-        <button type="button" onClick={onUitloggen} className={knopSecundair}>Uitloggen</button>
-      </div>
-
+    <div className="flex flex-col gap-5">
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
 
@@ -241,6 +236,168 @@ const Overzicht = ({ onUitloggen }: { onUitloggen: () => void }) => {
     </div>
   );
 };
+
+// ---------------------------------------------------------------------------------------------
+// Dashboard: blokken die open en dicht gaan, met een menu bovenin.
+
+const BLOKKEN = [
+  { id: "rooster", titel: "Rooster en deelnemers", uitleg: "Kalender per maand, wie er komt en een les toevoegen of verplaatsen." },
+  { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
+  { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },
+  { id: "aanmeldingen", titel: "Aanmeldingen", uitleg: "Wie zich via het formulier op de site aanmeldde." },
+  { id: "wachtwoord", titel: "Wachtwoord", uitleg: "Je eigen wachtwoord voor het beheer." },
+] as const;
+type BlokId = (typeof BLOKKEN)[number]["id"];
+
+type Stand = {
+  volgende: { les: string; begint_op: string; bezet: number; plekken: number } | null;
+  dezeWeek: number;
+  aanmeldingen: number | null;
+};
+
+/** Korte stand voor op de dichte blokken. Gaat iets mis, dan blijven de samenvattingen gewoon weg. */
+function useStand() {
+  const [stand, setStand] = useState<Stand | null>(null);
+  const [teller, setTeller] = useState(0);
+  useEffect(() => {
+    let actief = true;
+    Promise.all([
+      supabase.rpc("beheer_rooster"),
+      supabase.from("aanmeldingen").select("id"),
+    ]).then(([r, a]) => {
+      if (!actief) return;
+      const nu = Date.now();
+      const week = nu + 7 * 24 * 3600 * 1000;
+      const komend = ((r.data ?? []) as { les: string; begint_op: string; status: string; bezet: number; plekken: number }[])
+        .filter((m) => m.status === "gepland" && new Date(m.begint_op).getTime() > nu)
+        .sort((x, y) => x.begint_op.localeCompare(y.begint_op));
+      setStand({
+        volgende: r.error ? null : (komend[0] ?? null),
+        dezeWeek: komend.filter((m) => new Date(m.begint_op).getTime() < week).length,
+        aanmeldingen: a.error ? null : (a.data ?? []).length,
+      });
+    });
+    return () => {
+      actief = false;
+    };
+  }, [teller]);
+  return { stand, ververs: useCallback(() => setTeller((t) => t + 1), []) };
+}
+
+const menuLink =
+  "flex min-h-[44px] w-full cursor-pointer items-center rounded-xl border-0 bg-transparent px-3 text-left font-semibold text-aubergine no-underline hover:bg-roze";
+
+const Menu = ({ onGa, onAllesDicht, onUitloggen }: { onGa: (id: BlokId) => void; onAllesDicht: () => void; onUitloggen: () => void }) => {
+  const [open, setOpen] = useState(false);
+  const paneel = useRef<HTMLDivElement>(null);
+
+  // Sluiten met Escape of met een tik buiten het menu.
+  useEffect(() => {
+    if (!open) return;
+    const toets = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const tik = (e: PointerEvent) => !paneel.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("keydown", toets);
+    document.addEventListener("pointerdown", tik);
+    return () => {
+      document.removeEventListener("keydown", toets);
+      document.removeEventListener("pointerdown", tik);
+    };
+  }, [open]);
+
+  const kies = (doe: () => void) => () => {
+    setOpen(false);
+    doe();
+  };
+
+  return (
+    <div ref={paneel} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="beheer-menu"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-aubergine bg-white px-4 font-semibold text-aubergine"
+      >
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          {open ? (
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          ) : (
+            <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          )}
+        </svg>
+        Menu
+      </button>
+      {open && (
+        <nav
+          id="beheer-menu"
+          aria-label="Beheer"
+          className="absolute right-0 top-full z-30 mt-2 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-1 rounded-2xl bg-white p-2 shadow-lg ring-1 ring-roze"
+        >
+          {BLOKKEN.map((b) => (
+            <button key={b.id} type="button" onClick={kies(() => onGa(b.id))} className={menuLink}>{b.titel}</button>
+          ))}
+          <hr className="my-1 border-roze" />
+          <button type="button" onClick={kies(onAllesDicht)} className={menuLink}>Alle blokken sluiten</button>
+          <Link to="/" reloadDocument className={menuLink}>Naar de site</Link>
+          <button type="button" onClick={kies(onUitloggen)} className={menuLink}>Uitloggen</button>
+        </nav>
+      )}
+    </div>
+  );
+};
+
+const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
+  const { open, wissel, ga, alleDicht } = useOpenBlokken(["rooster"]);
+  const { stand } = useStand();
+
+  const samenvatting: Partial<Record<BlokId, string>> = {
+    rooster: stand?.volgende
+      ? `Volgende: ${stand.volgende.les}, ${dag(stand.volgende.begint_op)} om ${tijd(stand.volgende.begint_op)} · ${stand.volgende.bezet} van ${stand.volgende.plekken}${
+          stand.dezeWeek > 1 ? ` · ${stand.dezeWeek} lessen deze week` : ""
+        }`
+      : undefined,
+    aanmeldingen: stand?.aanmeldingen != null ? (stand.aanmeldingen === 1 ? "1 aanmelding" : `${stand.aanmeldingen} aanmeldingen`) : undefined,
+  };
+
+  const inhoud: Record<BlokId, ReactNode> = {
+    rooster: <Rooster />,
+    lessen: <LesblokkenBeheer />,
+    fotos: <FotosBeheer />,
+    aanmeldingen: <Overzicht />,
+    wachtwoord: <WachtwoordInstellen />,
+  };
+
+  return (
+    <>
+      <Kopbalk>
+        <Menu onGa={ga} onAllesDicht={alleDicht} onUitloggen={onUitloggen} />
+      </Kopbalk>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+        {BLOKKEN.map((b) => (
+          <Blok
+            key={b.id}
+            id={b.id}
+            titel={b.titel}
+            uitleg={b.uitleg}
+            samenvatting={samenvatting[b.id]}
+            open={open.includes(b.id)}
+            onWissel={() => wissel(b.id)}
+          >
+            {inhoud[b.id]}
+          </Blok>
+        ))}
+      </div>
+    </>
+  );
+};
+
+/** Kop van het beheer: blijft bovenaan staan tijdens het scrollen. */
+const Kopbalk = ({ children }: { children?: ReactNode }) => (
+  <div className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-roze/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+    <h1 className="m-0 font-kop text-2xl font-medium text-magenta sm:text-3xl">Naald&amp;Raad · beheer</h1>
+    {children ?? <Link to="/" reloadDocument className="inline-flex min-h-[44px] items-center font-semibold">Naar de site</Link>}
+  </div>
+);
 
 const Beheer = () => {
   useNoindex("Beheer – Naald&Raad");
@@ -275,12 +432,9 @@ const Beheer = () => {
   };
 
   return (
-    <div className="min-h-screen bg-roze px-4 py-10 sm:px-6">
-      <main className="mx-auto flex max-w-[760px] flex-col gap-6">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="m-0 font-kop text-3xl font-medium text-magenta">Naald&amp;Raad · beheer</h1>
-          <Link to="/" reloadDocument className="inline-flex min-h-[44px] items-center font-semibold">Naar de site</Link>
-        </div>
+    <div className="min-h-screen bg-roze px-4 pb-10 sm:px-6">
+      <main className={`mx-auto flex flex-col gap-6 ${status === "beheerder" ? "max-w-[1200px]" : "max-w-[760px]"}`}>
+        {status !== "beheerder" && <Kopbalk />}
         {status === "laden" && <p className="m-0">Laden…</p>}
         {status === "uit" && <Inlogscherm />}
         {status === "geenToegang" && (
@@ -292,15 +446,7 @@ const Beheer = () => {
             <button type="button" onClick={uitloggen} className={`${knopSecundair} self-start`}>Uitloggen</button>
           </div>
         )}
-        {status === "beheerder" && (
-          <>
-            <Rooster />
-            <LesblokkenBeheer />
-            <FotosBeheer />
-            <Overzicht onUitloggen={uitloggen} />
-            <WachtwoordInstellen />
-          </>
-        )}
+        {status === "beheerder" && <Dashboard onUitloggen={uitloggen} />}
       </main>
     </div>
   );
