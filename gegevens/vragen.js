@@ -117,6 +117,18 @@ var VRAGEN = {
           weten: "Het rooster met de deelnemers per les komt in het beheer van naaldenraad.nl.",
           waarom: "Wil je de lestijden ook in je eigen agenda zien, dan kunnen wij dat later bouwen. Het zit niet in de eerste versie. Schrijf op welke agenda-app je gebruikt.",
           keuzes: ["Ja, dat wil ik later graag", "Nee, het rooster in het beheer is genoeg", "Ik gebruik geen agenda op mijn telefoon"]
+        },
+        {
+          id: "v-mailadres-site", vraag: "Welk mailadres van naaldenraad.nl wil je gebruiken voor je cursisten en voor jezelf?",
+          weten: "Je hebt nu een eigen mailbox bij Mijndomein. Je mail komt daar binnen en wordt ook nog doorgestuurd naar je Gmail.",
+          waarom: "We willen je mail ook in het beheer van je site laten zien, naast de boekingen van een cursist, zodat je daar kunt antwoorden. De bevestigingen van boekingen gaan dan vanaf hetzelfde adres. Ons voorstel is het adres dat met info@ begint voor cursisten en ouders, en een adres dat met judith@ begint voor je eigen accounts en zakelijke post, allebei op naaldenraad.nl. Zo blijft de mail van cursisten bij elkaar en staan herstelmails van je accounts er niet tussen. Het kan ook met één adres.",
+          keuzes: ["info@ voor cursisten en judith@ voor mezelf", "Alleen info@", "Alleen judith@", "Leg het me eerst uit"]
+        },
+        {
+          id: "v-gmail-doorsturen", vraag: "Mag het doorsturen van je mail naar Gmail uit?",
+          weten: "Je vroeg in je mail van 7 december of het doorsturen naar je Gmail uit kan, zodat je mail in een eigen inbox staat.",
+          waarom: "Dat kan. Je leest je mail dan in de app van Mijndomein, of je voegt de mailbox als extra account toe aan Gmail of Outlook op je telefoon, zoals we eerder bespraken. Ons advies is het doorsturen pas uit te zetten als je de mailbox op je telefoon hebt staan, zodat je geen mail mist. Het uitzetten doe je zelf bij Mijndomein, of wij doen het samen met je.",
+          keuzes: ["Ja, zet het samen met mij uit", "Ja, dat doe ik zelf", "Nee, laat het nog even aan"]
         }
       ]
     },
