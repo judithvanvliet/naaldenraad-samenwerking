@@ -20,7 +20,7 @@
               op het blad Zo werkt je site. */
 var STAPPENPLAN = {
   titel: "Naar boeken en betalen",
-  versie: "2026-12-01",
+  versie: "2026-12-10",
   kort: "Je site staat live. Vanaf 10 december kunnen ouders de gratis proefworkshop voor kinderen boeken. Daarna volgt betaald boeken, en die datum kiezen we samen. Dat is een indicatie, geen toezegging.",
   beeld: { start: "Je site staat live", doel: "Bezoekers boeken en betalen op je site" },
   groepen: [
@@ -68,6 +68,16 @@ var STAPPENPLAN = {
           id: "w-mailinstellingen", wie: "wij", titel: "Je mail goed laten aankomen",
           wat: "Na je bestelling zetten wij de instellingen van je domein goed. De oude doorstuurdienst halen we uit de privacyverklaring.",
           waarom: "Zo komt je mail in je nieuwe mailbox binnen en raakt er niets kwijt."
+        },
+        {
+          id: "k-tweede-mailadres", wie: "klant", titel: "Je tweede mailadres aanmaken",
+          wat: "Je koos info@ voor cursisten en judith@ voor jezelf. Het adres dat je nog niet hebt, maak je aan in je mailbox bij Mijndomein. Lukt dat niet, dan doen we het samen.",
+          waarom: "Dan gaat de mail van cursisten naar info@ en komen herstelmails van je eigen accounts daar niet tussen."
+        },
+        {
+          id: "k-gmail-omzetten", wie: "klant", titel: "In het nieuwe jaar je mail omzetten",
+          wat: "Tot de jaarwisseling blijft het doorsturen naar Gmail aan. Daarna voeg je je mailbox als extra account toe aan Gmail of Outlook op je telefoon, en pas dan gaat het doorsturen uit.",
+          waarom: "Zo staat je mail van Naald&Raad op één plek en mis je in de tussentijd niets."
         },
         {
           id: "s-toegang", wie: "samen", titel: "Eigen inlog voor TankeSmed, gedeelde inlog weg",
