@@ -1,1 +1,0 @@
-import{v as e}from"./account-DzfDjzdD.js";const t="naaldenraad-doel";function l(o){try{window.localStorage.setItem(t,e(o))}catch{}}function n(){try{const o=window.localStorage.getItem(t);return window.localStorage.removeItem(t),o?e(o):null}catch{return null}}export{n as h,l as o};

@@ -1,0 +1,1 @@
+import{r as n}from"./index-CFMEZS2-.js";function m(t){n.useEffect(()=>{const e=document.createElement("meta");e.name="robots",e.content="noindex, nofollow",document.head.appendChild(e);const o=document.title;return document.title=t,()=>{e.remove(),document.title=o}},[t])}export{m as u};
