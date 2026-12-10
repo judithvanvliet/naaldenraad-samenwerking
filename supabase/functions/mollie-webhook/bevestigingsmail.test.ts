@@ -35,6 +35,17 @@ Deno.test("losse les: les, tijd in Nederlandse tijd, bedrag en eigen link", () =
   if (html.includes("<a ")) throw new Error("geen klikbare link: Brevo herschrijft die voor tracking");
 });
 
+Deno.test("openingsactie: kortingscode voor een volgende les", () => {
+  const zonder = bevestigingInhoud(leesBevestiging(basis)!, SITE);
+  if (zonder.tekst.includes("korting")) throw new Error("zonder code geen zin over korting");
+  const met = leesBevestiging({ ...basis, kortingscode: { code: "ABCD2345", korting_cent: 1500, geldig_tot: "2027-03-10T10:00:00+00:00" } })!;
+  const { html, tekst } = bevestigingInhoud(met, SITE);
+  bevat(tekst, "15,00 korting op een volgende losse les met de code ABCD2345", "code en bedrag");
+  bevat(tekst, "tot en met 10 maart 2027", "geldig tot");
+  bevat(html, "ABCD2345", "code in de HTML");
+  gelijk(leesBevestiging({ ...basis, kortingscode: { code: "<b>x</b>", korting_cent: 1500, geldig_tot: "2027-03-10" } })?.kortingscode, null, "vreemde code wordt genegeerd");
+});
+
 Deno.test("cursus en strippenkaart", () => {
   const cursus = bevestigingInhoud(leesBevestiging({ ...basis, soort: "cursus", omschrijving: "Kleding herstellen en (ver)maken", aantal_lessen: 6, bedrag_cent: 18500 })!, SITE);
   bevat(cursus.tekst, "cursus Kleding herstellen en (ver)maken geboekt en € 185,00 betaald", "cursus");

@@ -1,7 +1,7 @@
 // Proefversie voor Judith: een nagebootste database in de browser.
 // Alles blijft in localStorage van deze browser; er gaat niets naar een server.
-// De spelregels volgen de migraties tot en met 20261206000100_account_koppeling_facturen: gratis kinderlessen,
-// losse lessen, strippenkaarten, de cursus, nagebootst betalen, het account koppelen en facturen.
+// De spelregels volgen de migraties tot en met 20261210000100_kortingsacties: gratis kinderlessen,
+// losse lessen, strippenkaarten, de cursus, nagebootst betalen, het account koppelen, facturen en de openingsacties.
 // Alleen gebouwd met `vite build --mode proef`.
 
 // v2: betaalde lessen, strippenkaarten, betalingen en facturen erbij. Een proef uit v1 begint opnieuw.
@@ -29,13 +29,17 @@ type Boeking = {
   aangemaakt_op: string;
 };
 type Klant = { id: string; voornaam: string; email: string; toegangscode: string };
-type Kaartsoort = { id: string; naam: string; doelgroep: Doelgroep; strippen: number; prijs_cent: number; geldig_maanden: number };
+type Kaartsoort = { id: string; naam: string; doelgroep: Doelgroep; strippen: number; prijs_cent: number; geldig_maanden: number; alleen_bij_actie?: boolean };
+type ActieId = "kaart_drie" | "strip_procent" | "tweede_les";
+type Actie = { id: ActieId; aan: boolean; tot: string | null; procent: number | null; korting_cent: number | null; code_geldig_dagen: number | null };
+type Kortingscode = { id: string; code: string; bron_betaling_id: string; korting_cent: number; geldig_tot: string; gebruikt_door_betaling_id: string | null; aangemaakt_op: string };
 type Kaart = { id: string; klant_id: string; kaartsoort_id: string; strippen_totaal: number; saldo: number; status: "wacht_op_betaling" | "actief" | "vervallen"; gekocht_op: string; geldig_tot: string };
 type Cursus = { id: string; naam: string; prijs_cent: number; toelichting: string };
 type BetaalStatus = "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "betaald_na_verlopen";
 type Betaling = {
   id: string; klant_id: string; soort: "losse_les" | "strippenkaart" | "cursus"; bedrag_cent: number; status: BetaalStatus; verloopt_op: string;
   boeking_id: string | null; kaart_id: string | null; cursus_id: string | null;
+  korting?: "strip_procent" | "tweede_les" | null; korting_cent?: number; kortingscode_id?: string | null;
 };
 type Factuur = { nummer: string; jaar: number; volgnummer: number; betaling_id: string; klant_id: string; datum: string; naam: string; omschrijving: string; bedrag_cent: number };
 
@@ -56,6 +60,9 @@ export type Staat = {
   koppelingen: { account_id: string; klant_id: string }[];
   /** Mail in het beheer. Ontbreekt in een proef van vóór het mailblok; dan maakt proefMail() hem aan. */
   mail?: ProefMail;
+  /** Openingsacties. Ontbreken in een proef van vóór de acties; dan maakt proefActies() ze aan. */
+  acties?: Actie[];
+  kortingscodes?: Kortingscode[];
   sessie: string | null;
 };
 
@@ -343,14 +350,19 @@ const nieuweBoeking = (m: Lesmoment, k: Klant, velden: Pick<Boeking, "betaalwijz
   return b;
 };
 
-function boekLosseLes(lesmoment: unknown, voornaam: unknown, email: unknown) {
+function boekLosseLes(lesmoment: unknown, voornaam: unknown, email: unknown, code: unknown) {
   const gekozen = staat.lesmomenten.find((x) => x.id === lesmoment);
   if (gekozen && soort(gekozen).prijs_cent === 0) fout("alleen_met_account", "Voor deze gratis les meld je je kind aan met je account.");
   const k = klantVoor(voornaam, email);
   grensOpenBetalingen(k);
   const m = lesmomentBoekbaar(lesmoment, k.id);
+  const c = kortingscodeVoor(code, soort(m).prijs_cent);
   const b = nieuweBoeking(m, k, { betaalwijze: "los", status: "wacht_op_betaling" });
-  const p = nieuweBetaling(k, { soort: "losse_les", bedrag_cent: soort(m).prijs_cent, boeking_id: b.id });
+  const p = nieuweBetaling(k, {
+    soort: "losse_les", bedrag_cent: soort(m).prijs_cent - (c?.korting_cent ?? 0), boeking_id: b.id,
+    korting: c ? "tweede_les" : null, korting_cent: c?.korting_cent ?? 0, kortingscode_id: c?.id ?? null,
+  });
+  if (c) c.gebruikt_door_betaling_id = p.id;
   bewaar();
   return { betaling_id: p.id };
 }
@@ -358,11 +370,17 @@ function boekLosseLes(lesmoment: unknown, voornaam: unknown, email: unknown) {
 function koopStrippenkaart(kaartsoort: unknown, voornaam: unknown, email: unknown) {
   const k = klantVoor(voornaam, email);
   grensOpenBetalingen(k);
-  const ks = staat.kaartsoorten.find((x) => x.id === kaartsoort) ?? fout("kaart_onbekend", "Deze strippenkaart bestaat niet.");
+  const ks = staat.kaartsoorten.find((x) => x.id === kaartsoort && (!x.alleen_bij_actie || actie("kaart_drie")))
+    ?? fout("kaart_onbekend", "Deze strippenkaart bestaat niet.");
+  const a = ks.alleen_bij_actie ? undefined : actie("strip_procent");
+  const korting = a && !stripKortingGebruikt(k) ? Math.round((ks.prijs_cent * a.procent!) / 100) : 0;
   const nu = new Date().toISOString();
   const kaart: Kaart = { id: nieuwId(), klant_id: k.id, kaartsoort_id: ks.id, strippen_totaal: ks.strippen, saldo: ks.strippen, status: "wacht_op_betaling", gekocht_op: nu, geldig_tot: nu };
   staat.kaarten.push(kaart);
-  const p = nieuweBetaling(k, { soort: "strippenkaart", bedrag_cent: ks.prijs_cent, kaart_id: kaart.id });
+  const p = nieuweBetaling(k, {
+    soort: "strippenkaart", bedrag_cent: ks.prijs_cent - korting, kaart_id: kaart.id,
+    korting: korting ? "strip_procent" : null, korting_cent: korting,
+  });
   bewaar();
   return { betaling_id: p.id };
 }
@@ -409,9 +427,13 @@ function lesVanBetaling(p: Betaling): { naam: string; begint_op: string | null; 
 function betalingBekijken(id: unknown) {
   const p = staat.betalingen.find((x) => x.id === id) ?? fout("betaling_onbekend", "Deze betaling bestaat niet.");
   const les = lesVanBetaling(p);
+  const nieuweCode = p.status === "betaald" ? codes().find((c) => c.bron_betaling_id === p.id) : undefined;
   return {
     id: p.id, soort: p.soort, bedrag_cent: p.bedrag_cent, status: p.status, verloopt_op: p.verloopt_op, checkout_url: null,
-    omschrijving: les.naam, les_begint_op: les.begint_op, aantal_lessen: les.aantal, proefmodus: true,
+    korting: p.korting ?? null, korting_cent: p.korting_cent ?? 0,
+    kortingscode: nieuweCode ? { code: nieuweCode.code, korting_cent: nieuweCode.korting_cent, geldig_tot: nieuweCode.geldig_tot } : null,
+    omschrijving: p.korting ? `${les.naam} (openingskorting ${euroTekst(p.korting_cent ?? 0)} euro)` : les.naam,
+    les_begint_op: les.begint_op, aantal_lessen: les.aantal, proefmodus: true,
     // In de proef komt er geen mail: na een geslaagde betaling staat de link naar Mijn lessen op het scherm.
     toegangscode: p.status === "betaald" ? staat.klanten.find((k) => k.id === p.klant_id)!.toegangscode : null,
   };
@@ -455,8 +477,76 @@ function verwerkBetaling(p: Betaling, uitkomst: BetaalStatus): BetaalStatus {
   }
   p.status = uitkomst;
   if (gelukt) maakFactuur(p);
+  kortingNaBetaling(p);
   return uitkomst;
 }
+
+// ---- Openingsacties (zoals migratie 20261210000100) ----
+// In de proef staan de acties aan, zodat Judith ze kan zien. In de echte database staan ze uit tot zij ze aanzet.
+function proefActies(): Actie[] {
+  if (!staat.acties) {
+    staat.acties = [
+      { id: "kaart_drie", aan: true, tot: null, procent: null, korting_cent: null, code_geldig_dagen: null },
+      { id: "strip_procent", aan: true, tot: null, procent: 15, korting_cent: null, code_geldig_dagen: null },
+      { id: "tweede_les", aan: true, tot: null, procent: null, korting_cent: 1500, code_geldig_dagen: 90 },
+    ];
+    staat.kortingscodes = [];
+    if (!staat.kaartsoorten.some((k) => k.alleen_bij_actie)) {
+      staat.kaartsoorten.push(
+        { id: "proef-actiekaart-3", naam: "Strippenkaart 3 lessen", doelgroep: "volwassenen", strippen: 3, prijs_cent: 9900, geldig_maanden: 12, alleen_bij_actie: true },
+        { id: "proef-kidsactiekaart-3", naam: "Kids strippenkaart 3 lessen", doelgroep: "kinderen", strippen: 3, prijs_cent: 7900, geldig_maanden: 12, alleen_bij_actie: true },
+      );
+    }
+  }
+  return staat.acties;
+}
+const codes = () => {
+  proefActies();
+  return staat.kortingscodes!;
+};
+const vandaagNL = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+/** De actie als hij nu loopt, anders undefined. */
+const actie = (id: ActieId) => proefActies().find((a) => a.id === id && a.aan && (!a.tot || a.tot >= vandaagNL()));
+
+function nieuweCode(): string {
+  const tekens = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (;;) {
+    const b = crypto.getRandomValues(new Uint8Array(8));
+    const code = Array.from(b, (x) => tekens[x % 32]).join("");
+    if (!codes().some((c) => c.code === code)) return code;
+  }
+}
+
+function kortingNaBetaling(p: Betaling) {
+  if (p.status === "betaald") {
+    const a = actie("tweede_les");
+    if (p.soort === "losse_les" && !p.korting && p.bedrag_cent > 0 && a && !codes().some((c) => c.bron_betaling_id === p.id)) {
+      codes().push({
+        id: nieuwId(), code: nieuweCode(), bron_betaling_id: p.id, korting_cent: a.korting_cent!, gebruikt_door_betaling_id: null,
+        geldig_tot: new Date(Date.now() + a.code_geldig_dagen! * DAG_MS).toISOString(), aangemaakt_op: new Date().toISOString(),
+      });
+    }
+  } else if (p.kortingscode_id) {
+    const c = codes().find((x) => x.id === p.kortingscode_id && x.gebruikt_door_betaling_id === p.id);
+    if (c) c.gebruikt_door_betaling_id = null;
+  }
+}
+
+function kortingscodeVoor(invoer: unknown, prijs: number): Kortingscode | null {
+  const code = String(invoer ?? "").replace(/[\s-]/g, "").toUpperCase();
+  if (!code) return null;
+  const c = codes().find((x) => x.code === code) ?? fout("code_onbekend", "Deze kortingscode kennen we niet. Kijk of je hem goed hebt overgenomen.");
+  if (tijdVan(c.geldig_tot) <= Date.now()) fout("code_verlopen", "Deze kortingscode is verlopen.");
+  if (c.gebruikt_door_betaling_id) fout("code_gebruikt", "Deze kortingscode is al gebruikt.");
+  if (prijs <= c.korting_cent) fout("code_niet_bruikbaar", "Deze kortingscode geldt niet voor deze les.");
+  return c;
+}
+
+const stripKortingGebruikt = (k: Klant) =>
+  staat.betalingen.some((p) => p.klant_id === k.id && p.korting === "strip_procent"
+    && (p.status === "betaald" || p.status === "betaald_na_verlopen" || (p.status === "open" && tijdVan(p.verloopt_op) > Date.now())));
+
+const euroTekst = (cent: number) => (cent / 100).toFixed(2).replace(".", ",");
 
 /** Betalingen waarvan de termijn voorbij is, verlopen en geven hun plek vrij. De database doet dat met een taak. */
 function ruimVerlopenOp() {
@@ -638,7 +728,15 @@ function aanbod() {
     proefmodus: true,
     afzegtermijn_uren: AFZEGTERMIJN_UUR,
     max_kinderen_per_les: 2,
-    kaarten: [...staat.kaartsoorten].sort((a, b) => b.doelgroep.localeCompare(a.doelgroep) || a.strippen - b.strippen),
+    acties: {
+      kaart_drie: actie("kaart_drie") ? { tot: actie("kaart_drie")!.tot } : null,
+      strip_procent: actie("strip_procent") ? { tot: actie("strip_procent")!.tot, procent: actie("strip_procent")!.procent } : null,
+      tweede_les: actie("tweede_les") ? { tot: actie("tweede_les")!.tot, korting_cent: actie("tweede_les")!.korting_cent } : null,
+    },
+    kaarten: [...staat.kaartsoorten]
+      .filter((k) => !k.alleen_bij_actie || actie("kaart_drie"))
+      .sort((a, b) => b.doelgroep.localeCompare(a.doelgroep) || a.strippen - b.strippen)
+      .map(({ alleen_bij_actie, ...k }) => ({ ...k, actie: !!alleen_bij_actie })),
     cursussen: staat.cursussen
       .map((c) => ({ c, lessen: cursusLessen(c.id) }))
       .filter(({ lessen }) => lessen.length > 0 && tijdVan(lessen[0].begint_op) > nu)
@@ -709,7 +807,7 @@ export function rpc(naam: string, args: Record<string, unknown>, uid: string | n
     case "zeg_kinderaanmelding_af":
       return zegKinderaanmeldingAf(uid, args.p_boeking as string);
     case "boek_losse_les":
-      return boekLosseLes(args.p_lesmoment, args.p_voornaam, args.p_email);
+      return boekLosseLes(args.p_lesmoment, args.p_voornaam, args.p_email, args.p_code);
     case "koop_strippenkaart":
       return koopStrippenkaart(args.p_kaartsoort, args.p_voornaam, args.p_email);
     case "boek_cursus":
@@ -865,6 +963,10 @@ export function lees(tabel: string, uid: string | null): Rij[] {
       return isBeheerder(uid) ? proefMail().gesprekken : [];
     case "mail_berichten":
       return isBeheerder(uid) ? proefMail().berichten : [];
+    case "kortingsacties":
+      return isBeheerder(uid) ? proefActies() : [];
+    case "kortingscodes":
+      return isBeheerder(uid) ? codes() : [];
     default:
       return [];
   }
@@ -896,6 +998,13 @@ export function voegToe(tabel: string, rijen: Rij[], uid: string | null): Rij[] 
 }
 
 export function wijzig(tabel: string, waarden: Rij, filter: (r: Rij) => boolean, uid: string | null): Rij[] {
+  if (tabel === "kortingsacties" && isBeheerder(uid)) {
+    const rijen = proefActies().filter((r) => filter(r));
+    const mag = ["aan", "tot", "procent", "korting_cent", "code_geldig_dagen"];
+    rijen.forEach((r) => Object.assign(r, Object.fromEntries(Object.entries(waarden).filter(([k]) => mag.includes(k)))));
+    bewaar();
+    return rijen;
+  }
   if (tabel === "profielen") {
     const rijen = staat.profielen.filter((p) => p.id === uid && filter(p));
     rijen.forEach((p) => Object.assign(p, waarden, { id: p.id }));

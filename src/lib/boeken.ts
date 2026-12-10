@@ -18,7 +18,15 @@ export type Lesmoment = {
 
 export type Doelgroep = "volwassenen" | "kinderen";
 
-export type Kaartsoort = { id: string; naam: string; doelgroep: Doelgroep; strippen: number; prijs_cent: number; geldig_maanden: number };
+/** `actie`: kaart van de openingsactie (drie lessen); alleen te koop zolang die actie loopt. */
+export type Kaartsoort = { id: string; naam: string; doelgroep: Doelgroep; strippen: number; prijs_cent: number; geldig_maanden: number; actie?: boolean };
+
+/** Openingsacties die nu lopen (migratie 20261210000100). Een actie die niet loopt, is null. */
+export type Acties = {
+  kaart_drie: { tot: string | null } | null;
+  strip_procent: { tot: string | null; procent: number } | null;
+  tweede_les: { tot: string | null; korting_cent: number } | null;
+};
 
 /** Een vaste reeks lessen die je in één keer boekt en betaalt. */
 export type Cursus = {
@@ -40,6 +48,7 @@ export type Aanbod = {
   kaarten: Kaartsoort[];
   cursussen: Cursus[];
   agenda: Lesmoment[];
+  acties?: Acties;
 };
 
 /** Een gratis kinderles: alleen te boeken met een ouderaccount, per kind, zonder betaling. */
@@ -62,6 +71,10 @@ export type Betaling = {
   id: string;
   soort: "losse_les" | "strippenkaart" | "cursus";
   bedrag_cent: number;
+  korting?: "strip_procent" | "tweede_les" | null;
+  korting_cent?: number;
+  /** Na een betaalde losse les tijdens de openingsactie: code voor een volgende losse les. */
+  kortingscode?: { code: string; korting_cent: number; geldig_tot: string } | null;
   status: "open" | "betaald" | "mislukt" | "afgebroken" | "verlopen" | "betaald_na_verlopen" | "teruggeboekt";
   verloopt_op: string;
   /** Betaallink van Mollie, alleen zolang de betaling openstaat. */
@@ -136,8 +149,8 @@ export async function rpc<T>(functie: string, args: Record<string, unknown> = {}
 }
 
 export const haalAanbod = () => rpc<Aanbod>("boek_aanbod");
-export const boekLosseLes = (lesmoment: string, voornaam: string, email: string) =>
-  rpc<{ betaling_id: string }>("boek_losse_les", { p_lesmoment: lesmoment, p_voornaam: voornaam, p_email: email });
+export const boekLosseLes = (lesmoment: string, voornaam: string, email: string, code?: string) =>
+  rpc<{ betaling_id: string }>("boek_losse_les", { p_lesmoment: lesmoment, p_voornaam: voornaam, p_email: email, p_code: code || null });
 export const koopKaart = (kaartsoort: string, voornaam: string, email: string) =>
   rpc<{ betaling_id: string }>("koop_strippenkaart", { p_kaartsoort: kaartsoort, p_voornaam: voornaam, p_email: email });
 export const boekCursus = (cursus: string, voornaam: string, email: string) =>
@@ -220,6 +233,8 @@ export async function startBetaling(invoer: {
   email: string;
   token: string;
   website: string;
+  /** Kortingscode, alleen bij een losse les. */
+  code?: string;
 }): Promise<{ betaling_id: string; checkout_url: string }> {
   let res: Response;
   try {

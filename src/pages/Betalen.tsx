@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
-import { BoekFout, bekijkBetaling, dagEnTijd, euro, isCode, onthoudCode, rondProefbetalingAf, tijd, type Betaling } from "@/lib/boeken";
+import { BoekFout, bekijkBetaling, dagEnTijd, datum, euro, isCode, onthoudCode, rondProefbetalingAf, tijd, type Betaling } from "@/lib/boeken";
 import { useNoindex } from "@/lib/noindex";
 
 // Hier komt de bezoeker terug van Mollie. De terugkeer zegt niets over de uitkomst: die meldt Mollie zelf aan de
@@ -115,6 +115,14 @@ const Betalen = () => {
           <p className="m-0">
             {wat}. Je hebt {euro(betaling.bedrag_cent)} betaald.
           </p>
+          {betaling.kortingscode && (
+            <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-4">
+              Bij de opening krijg je {euro(betaling.kortingscode.korting_cent)} korting op een volgende losse les met de code{" "}
+              <strong className="font-mono text-[1.125rem] tracking-[0.15em]" data-testid="kortingscode">{betaling.kortingscode.code}</strong>.
+              Je kunt hem zelf gebruiken of aan een vriend of vriendin geven. Hij geldt tot en met {datum(betaling.kortingscode.geldig_tot)} en
+              staat ook in je bevestigingsmail.
+            </p>
+          )}
           {betaling.toegangscode ? (
             <>
               <p className="m-0 text-gedempt">

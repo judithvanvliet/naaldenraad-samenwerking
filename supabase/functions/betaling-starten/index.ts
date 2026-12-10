@@ -56,7 +56,9 @@ Deno.serve(async (req) => {
 
   // Boeken: plek vasthouden (of kaart klaarzetten) en een openstaande betaling aanmaken.
   const { functie, param } = RPC_VOOR[invoer.soort];
-  const geboekt = await db.rpc(functie, { [param]: invoer.id, p_voornaam: invoer.voornaam, p_email: invoer.email });
+  const args: Record<string, string> = { [param]: invoer.id, p_voornaam: invoer.voornaam, p_email: invoer.email };
+  if (invoer.code) args.p_code = invoer.code; // alleen bij een losse les; de database rekent de korting
+  const geboekt = await db.rpc(functie, args);
   if (geboekt.error) {
     const regel = spelregel(geboekt.error as RpcFout);
     if (regel) return antwoord(409, { ok: false, ...regel }, origin);

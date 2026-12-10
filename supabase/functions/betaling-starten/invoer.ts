@@ -2,7 +2,8 @@
 
 export type Soort = "losse_les" | "strippenkaart" | "cursus";
 
-export type StartInvoer = { soort: Soort; id: string; voornaam: string; email: string; token: string };
+/** `code` is een kortingscode voor een losse les (openingsactie). Alleen hoofdletters en cijfers, zonder spaties. */
+export type StartInvoer = { soort: Soort; id: string; voornaam: string; email: string; token: string; code?: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,6 +24,8 @@ export function leesStartInvoer(b: Record<string, unknown>): StartInvoer | null 
   const voornaam = typeof b.voornaam === "string" ? b.voornaam.trim() : "";
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
   const token = typeof b.token === "string" ? b.token : "";
+  const code = typeof b.code === "string" ? b.code.replace(/[\s-]/g, "").toUpperCase() : "";
+  if (code && (soort !== "losse_les" || !/^[A-Z0-9]{1,20}$/.test(code))) return null;
   const geldig =
     UUID_RE.test(id) &&
     voornaam.length >= 1 &&
@@ -33,7 +36,7 @@ export function leesStartInvoer(b: Record<string, unknown>): StartInvoer | null 
     EMAIL_RE.test(email) &&
     token.length > 0 &&
     token.length <= 2048;
-  return geldig ? { soort, id: id.toLowerCase(), voornaam, email, token } : null;
+  return geldig ? { soort, id: id.toLowerCase(), voornaam, email, token, ...(code ? { code } : {}) } : null;
 }
 
 /** Een honeypotveld dat een mens niet ziet. Ingevuld betekent een bot. */

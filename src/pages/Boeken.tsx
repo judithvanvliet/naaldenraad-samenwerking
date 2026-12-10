@@ -25,6 +25,7 @@ import {
   startBetaling,
   tijdvak,
   type Aanbod,
+  type Acties,
   type Cursus,
   type Doelgroep,
   type Kaartsoort,
@@ -39,6 +40,9 @@ type Keuze = BetaalKeuze | { soort: "kinderen"; les: Lesmoment };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Prijs na de eenmalige openingskorting op een gewone strippenkaart (de database rekent hetzelfde). */
+const metProcent = (cent: number, procent: number) => cent - Math.round((cent * procent) / 100);
+
 /** Wie is ingelogd: de boeking komt dan op het e-mailadres van het account, zodat hij in Mijn account staat. */
 type Ingelogd = { voornaam: string; email: string };
 
@@ -50,17 +54,20 @@ const Afrekenen = ({
   keuze,
   proefmodus,
   ingelogd,
+  acties,
   onSluit,
 }: {
   keuze: BetaalKeuze;
   proefmodus: boolean;
   ingelogd: Ingelogd | null;
+  acties: Acties | undefined;
   onSluit: () => void;
 }) => {
   const navigeer = useNavigate();
   const [voornaam, setVoornaam] = useState(ingelogd?.voornaam ?? "");
   const [email, setEmail] = useState(ingelogd?.email ?? "");
   const [honing, setHoning] = useState("");
+  const [kortingscode, setKortingscode] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
@@ -72,6 +79,8 @@ const Afrekenen = ({
     const adres = email.trim().toLowerCase();
     if (!naam) return setFout("Vul je voornaam in.");
     if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
+    const code = keuze.soort === "les" ? kortingscode.replace(/[\s-]/g, "").toUpperCase() : "";
+    if (code && !/^[A-Z0-9]{1,20}$/.test(code)) return setFout("Deze kortingscode klopt niet. Kijk of je hem goed hebt overgenomen.");
     if (!proefmodus && !token) return setFout("We controleren nog even of je geen robot bent. Probeer het zo nog eens.");
     setBezig(true);
     setFout("");
@@ -79,7 +88,7 @@ const Afrekenen = ({
       try {
         const soort = keuze.soort === "les" ? "losse_les" : keuze.soort === "cursus" ? "cursus" : "strippenkaart";
         const id = keuze.soort === "les" ? keuze.les.id : keuze.soort === "cursus" ? keuze.cursus.id : keuze.kaart.id;
-        const { checkout_url } = await startBetaling({ soort, id, voornaam: naam, email: adres, token: token!, website: honing });
+        const { checkout_url } = await startBetaling({ soort, id, voornaam: naam, email: adres, token: token!, website: honing, ...(code ? { code } : {}) });
         // Naar Mollie. Na het betalen stuurt Mollie de bezoeker terug naar /boeken/betalen/<id>.
         window.location.assign(checkout_url);
       } catch (err) {
@@ -92,7 +101,7 @@ const Afrekenen = ({
     try {
       const { betaling_id } =
         keuze.soort === "les"
-          ? await boekLosseLes(keuze.les.id, naam, adres)
+          ? await boekLosseLes(keuze.les.id, naam, adres, code)
           : keuze.soort === "cursus"
             ? await boekCursus(keuze.cursus.id, naam, adres)
             : await koopKaart(keuze.kaart.id, naam, adres);
@@ -122,6 +131,13 @@ const Afrekenen = ({
           <>
             <strong>{keuze.kaart.naam}</strong> voor {euro(keuze.kaart.prijs_cent)}. De kaart is {keuze.kaart.geldig_maanden} maanden
             geldig vanaf vandaag en staat op jouw naam.
+            {acties?.strip_procent && !keuze.kaart.actie && (
+              <>
+                {" "}Bij de opening krijg je eenmalig {acties.strip_procent.procent}% korting, dan betaal je{" "}
+                {euro(metProcent(keuze.kaart.prijs_cent, acties.strip_procent.procent))}. Kreeg je die korting al eens op dit
+                e-mailadres, dan geldt de gewone prijs. Bij het betalen zie je het bedrag.
+              </>
+            )}
           </>
         )}
       </p>
@@ -153,6 +169,25 @@ const Afrekenen = ({
           )}
         </span>
       </div>
+      {keuze.soort === "les" && (
+        <div className="flex flex-col gap-[0.35rem]">
+          <label htmlFor="boek-kortingscode" className="font-bold">Kortingscode <span className="font-normal text-gedempt">(als je er een hebt)</span></label>
+          <input
+            id="boek-kortingscode"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={24}
+            value={kortingscode}
+            aria-describedby="boek-kortingscode-uitleg"
+            onChange={(e) => setKortingscode(e.target.value)}
+            className="invoer max-w-[14rem] font-mono uppercase tracking-[0.1em]"
+          />
+          <span id="boek-kortingscode-uitleg" className="text-[0.9375rem] text-gedempt">
+            Met een code gaat de korting er bij het betalen af.
+          </span>
+        </div>
+      )}
       {/* Honeypot: onzichtbaar voor mensen, bots vullen het in. */}
       <div className="sr-only-veld" aria-hidden="true">
         <label htmlFor="boek-website">Website (niet invullen)</label>
@@ -275,6 +310,7 @@ const Boeken = () => {
           keuze={keuze}
           proefmodus={aanbod?.proefmodus ?? false}
           ingelogd={ingelogd}
+          acties={aanbod?.acties}
           onSluit={() => setKeuze(null)}
         />
       )}
@@ -334,6 +370,13 @@ const Boeken = () => {
               <p className="m-0 text-gedempt">
                 Kies een les. Afzeggen of verzetten kan kosteloos tot {aanbod?.afzegtermijn_uren ?? 24} uur voor de les begint.
               </p>
+              {aanbod?.acties?.tweede_les && (
+                <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
+                  <strong>Openingsactie.</strong> Betaal je een losse les, dan krijg je een code voor{" "}
+                  {euro(aanbod.acties.tweede_les.korting_cent)} korting op een volgende losse les. Die is voor jezelf of voor een
+                  vriend of vriendin die je meeneemt.
+                </p>
+              )}
               {aanbod && (aanbod.kaarten.length > 0 || aanbod.cursussen.length > 0) && (
                 <p className="m-0 text-gedempt">
                   Met strippen boeken of een hele cursus nemen? Die koop je onder{" "}
@@ -428,16 +471,30 @@ const Boeken = () => {
                   Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk. De Kids Studio heeft
                   een eigen strippenkaart.
                 </p>
+                {aanbod.acties?.strip_procent && (
+                  <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
+                    <strong>Openingsactie.</strong> Op je eerste strippenkaart krijg je {aanbod.acties.strip_procent.procent}% korting.
+                    {aanbod.acties.kaart_drie ? " De kaart van drie lessen heeft al een actieprijs." : ""}
+                  </p>
+                )}
               </div>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {aanbod.kaarten.map((k) => (
                   <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze bg-creme p-4">
                     <div className="flex flex-col">
-                      <span className="font-bold">{k.naam}</span>
+                      <span className="font-bold">
+                        {k.naam}
+                        {k.actie && <span className="ml-2 rounded-full bg-magenta px-2 py-[0.1rem] text-[0.8125rem] font-semibold text-white">Openingsactie</span>}
+                      </span>
                       <span className="text-gedempt">
                         {k.doelgroep === "kinderen" ? "Alleen voor de Kids Studio · " : ""}
                         {euro(k.prijs_cent)} · {euro(Math.round(k.prijs_cent / k.strippen))} per les · {k.geldig_maanden} maanden geldig
                       </span>
+                      {aanbod.acties?.strip_procent && !k.actie && (
+                        <span className="text-[0.9375rem] font-semibold text-magenta">
+                          Met openingskorting {euro(metProcent(k.prijs_cent, aanbod.acties.strip_procent.procent))}
+                        </span>
+                      )}
                     </div>
                     <button type="button" onClick={() => kies({ soort: "kaart", kaart: k })} className={knopSecundair}>Kopen</button>
                   </li>

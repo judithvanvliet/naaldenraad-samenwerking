@@ -187,7 +187,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Aanmeldingen" }).click();
   await expect(page.getByRole("button", { name: "Aanmeldingen", expanded: true })).toBeVisible();
-  for (const blok of ["Rooster en deelnemers", "Mail", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
+  for (const blok of ["Rooster en deelnemers", "Mail", "Openingsacties", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
     await page.getByRole("button", { name: blok, exact: true, expanded: false }).click();
   }
   await expect(page.getByRole("heading", { name: "Kalender" })).toBeVisible();
@@ -309,4 +309,84 @@ test("Judith plant een les op een kwartier; een andere minuut wordt geweigerd", 
   await tijd.fill("10:15");
   await formulier.getByRole("button", { name: "Toevoegen" }).click();
   await expect(page.getByText(/Kids Studio op .* om 10:15 staat in de agenda/)).toBeVisible();
+});
+
+test("openingsacties: kaart van drie, korting op een strippenkaart en een code voor een volgende les; Judith zet een actie uit", async ({ page }) => {
+  const extern: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).hostname !== "localhost") extern.push(r.url());
+  });
+
+  // Strippenkaarten: de actiekaart van drie en de korting op een gewone kaart.
+  await page.goto("./#/boeken?deel=kopen");
+  const kaarten = page.getByRole("region", { name: "Strippenkaarten" });
+  await expect(kaarten.getByText("Op je eerste strippenkaart krijg je 15% korting.")).toBeVisible();
+  const drie = kaarten.getByRole("listitem").filter({ hasText: /^Strippenkaart 3 lessen/ });
+  await expect(drie).toContainText("Openingsactie");
+  await expect(drie).toContainText("€ 99,00");
+  await expect(drie).not.toContainText("Met openingskorting");
+  const vijf = kaarten.getByRole("listitem").filter({ hasText: /^Strippenkaart 5 lessen/ });
+  await expect(vijf).toContainText("Met openingskorting € 131,75");
+  await vijf.getByRole("button", { name: "Kopen" }).click();
+  await page.getByLabel("Voornaam").fill("Lies");
+  await page.getByLabel("E-mailadres").fill("lies@example.com");
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await expect(page.getByRole("heading", { name: "€ 131,75" })).toBeVisible();
+  await page.getByRole("button", { name: "Betaling geslaagd" }).click();
+  await expect(page.getByRole("heading", { name: "Je strippenkaart staat klaar" })).toBeVisible();
+  // Een tweede kaart op hetzelfde adres kost de gewone prijs.
+  await page.goto("./#/boeken?deel=kopen");
+  await vijf.getByRole("button", { name: "Kopen" }).click();
+  await page.getByLabel("Voornaam").fill("Lies");
+  await page.getByLabel("E-mailadres").fill("lies@example.com");
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await expect(page.getByRole("heading", { name: "€ 155,00" })).toBeVisible();
+  await page.getByRole("button", { name: "Betaling mislukt" }).click();
+
+  // Losse les betalen: daarna staat er een code op het scherm.
+  await page.goto("./#/boeken");
+  await expect(page.getByText(/Openingsactie\. Betaal je een losse les, dan krijg je een code voor €\s15,00 korting/)).toBeVisible();
+  const lessen = page.getByRole("listitem").filter({ hasText: "Werken aan je eigen project" }).filter({ hasNot: page.getByRole("listitem") });
+  await lessen.first().getByRole("button", { name: "Losse les" }).click();
+  await page.getByLabel("Voornaam").fill("Mies");
+  await page.getByLabel("E-mailadres").fill("mies@example.com");
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await page.getByRole("button", { name: "Betaling geslaagd" }).click();
+  const code = (await page.getByTestId("kortingscode").textContent())!.trim();
+  expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+
+  // Een vriendin gebruikt de code: de les kost 15 euro minder. Een tweede keer kan niet.
+  await page.goto("./#/boeken");
+  await lessen.nth(1).getByRole("button", { name: "Losse les" }).click();
+  await page.getByLabel("Voornaam").fill("Noor");
+  await page.getByLabel("E-mailadres").fill("noor@example.com");
+  await page.getByLabel(/Kortingscode/).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`);
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await expect(page.getByRole("heading", { name: "€ 20,00" })).toBeVisible();
+  await expect(page.getByText(/openingskorting 15,00 euro/)).toBeVisible();
+  await page.getByRole("button", { name: "Betaling geslaagd" }).click();
+  await expect(page.getByTestId("kortingscode")).toHaveCount(0);
+  await page.goto("./#/boeken");
+  await lessen.nth(2).getByRole("button", { name: "Losse les" }).click();
+  await page.getByLabel("Voornaam").fill("Olga");
+  await page.getByLabel("E-mailadres").fill("olga@example.com");
+  await page.getByLabel(/Kortingscode/).fill(code);
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await expect(page.getByText("Deze kortingscode is al gebruikt.")).toBeVisible();
+
+  // Judith zet de kaart van drie uit: hij verdwijnt van de boekpagina.
+  await page.goto("./#/beheer");
+  await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
+  await page.getByRole("button", { name: "Openingsacties", exact: true }).click();
+  const actie = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Strippenkaart van drie lessen" }) });
+  await actie.getByLabel("Actie aan").uncheck();
+  await actie.getByRole("button", { name: "Opslaan" }).click();
+  await expect(page.getByText("Strippenkaart van drie lessen staat nu uit.")).toBeVisible();
+  await expect(page.getByTestId("codes-telling")).toContainText("1 kortingscode uitgegeven, waarvan 1 gebruikt");
+  await page.goto("./#/boeken?deel=kopen");
+  await expect(page.getByRole("region", { name: "Strippenkaarten" })).toContainText("Strippenkaart 5 lessen");
+  await expect(page.getByRole("region", { name: "Strippenkaarten" })).not.toContainText("Strippenkaart 3 lessen");
+  await expect(page.getByRole("region", { name: "Strippenkaarten" })).not.toContainText("Openingsactie. Op je eerste strippenkaart krijg je 15% korting. De kaart van drie");
+
+  expect(extern, "geen verzoeken buiten de proefsite").toEqual([]);
 });

@@ -8,6 +8,7 @@ import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
 import Rooster from "@/components/beheer/Rooster";
+import Kortingsacties from "@/components/beheer/Kortingsacties";
 import Mail from "@/components/beheer/Mail";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
@@ -244,6 +245,7 @@ const Overzicht = () => {
 const BLOKKEN = [
   { id: "rooster", titel: "Rooster en deelnemers", uitleg: "Kalender per maand, wie er komt en een les toevoegen of verplaatsen." },
   { id: "mail", titel: "Mail", uitleg: "Mail van cursisten en ouders lezen en beantwoorden." },
+  { id: "acties", titel: "Openingsacties", uitleg: "Kortingen bij de opening aan- en uitzetten." },
   { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
   { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },
   { id: "aanmeldingen", titel: "Aanmeldingen", uitleg: "Wie zich via het formulier op de site aanmeldde." },
@@ -368,6 +370,7 @@ const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
   const inhoud: Record<BlokId, ReactNode> = {
     rooster: <Rooster />,
     mail: <Mail onVeranderd={ververs} />,
+    acties: <Kortingsacties />,
     lessen: <LesblokkenBeheer />,
     fotos: <FotosBeheer />,
     aanmeldingen: <Overzicht />,

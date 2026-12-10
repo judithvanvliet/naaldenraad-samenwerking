@@ -28,6 +28,14 @@ Deno.test("ongeldige invoer wordt geweigerd", () => {
   gelijk(leesStartInvoer({ ...basis, bedrag_cent: 1 })?.soort, "losse_les", "een bedrag uit de browser wordt genegeerd");
 });
 
+Deno.test("kortingscode alleen bij een losse les, schoongemaakt", () => {
+  gelijk(leesStartInvoer({ ...basis, code: " abcd-efgh " })?.code, "ABCDEFGH", "spaties, streepje en kleine letters");
+  gelijk(leesStartInvoer({ ...basis, code: "" })?.code, undefined, "leeg veld is geen code");
+  gelijk(leesStartInvoer({ ...basis, soort: "strippenkaart", code: "ABCDEFGH" }), null, "niet bij een strippenkaart");
+  gelijk(leesStartInvoer({ ...basis, code: "ABC'; --" }), null, "vreemde tekens");
+  gelijk(leesStartInvoer({ ...basis, code: "A".repeat(21) }), null, "te lang");
+});
+
 Deno.test("honeypot", () => {
   gelijk(isBot({ website: "spam.nl" }), true, "ingevuld");
   gelijk(isBot({ website: "  " }), false, "leeg");

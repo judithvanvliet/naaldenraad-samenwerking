@@ -16,6 +16,8 @@ export type Bevestiging = {
   les_begint_op: string | null;
   aantal_lessen: number | null;
   bedrag_cent: number;
+  /** Openingsactie: code voor een volgende losse les, alleen na een losse les zonder code. */
+  kortingscode: { code: string; korting_cent: number; geldig_tot: string } | null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,13 +39,23 @@ export function leesBevestiging(d: Record<string, unknown>): Bevestiging | null 
     les_begint_op: typeof d.les_begint_op === "string" ? d.les_begint_op : null,
     aantal_lessen: typeof d.aantal_lessen === "number" ? d.aantal_lessen : null,
     bedrag_cent: d.bedrag_cent,
+    kortingscode: leesKortingscode(d.kortingscode),
   };
+}
+
+function leesKortingscode(k: unknown): Bevestiging["kortingscode"] {
+  if (!k || typeof k !== "object") return null;
+  const { code, korting_cent, geldig_tot } = k as Record<string, unknown>;
+  if (typeof code !== "string" || !/^[A-Z0-9]{8}$/.test(code)) return null;
+  if (typeof korting_cent !== "number" || typeof geldig_tot !== "string") return null;
+  return { code, korting_cent, geldig_tot };
 }
 
 const TZ = "Europe/Amsterdam";
 const dagFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
 const tijdFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 const dagEnTijd = (iso: string) => `${dagFmt.format(new Date(iso))} om ${tijdFmt.format(new Date(iso))}`;
+const datumFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
 const euro = (cent: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cent / 100);
 
 const HTML_TEKENS: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -76,10 +88,18 @@ function alineas(b: Bevestiging): string[] {
     ];
   }
   const wanneer = b.les_begint_op ? ` op ${dagEnTijd(b.les_begint_op)}` : "";
-  return [
+  const delen = [
     `Je hebt ${b.omschrijving}${wanneer} geboekt en ${bedrag} betaald.`,
     "In Mijn lessen zie je je les terug en lees je tot wanneer je hem kunt verzetten.",
   ];
+  if (b.kortingscode) {
+    const k = b.kortingscode;
+    delen.push(
+      `Bij de opening krijg je ${euro(k.korting_cent)} korting op een volgende losse les met de code ${k.code}. ` +
+        `Je kunt hem zelf gebruiken of aan een vriend of vriendin geven, en hij geldt tot en met ${datumFmt.format(new Date(k.geldig_tot))}.`,
+    );
+  }
+  return delen;
 }
 
 const SLOT = "De link hieronder is alleen voor jou en werkt zonder wachtwoord, dus stuur deze mail niet door.";

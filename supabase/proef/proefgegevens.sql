@@ -18,7 +18,7 @@ revoke all on function public.proef_betaling_afronden(uuid, text) from public, a
 grant execute on function public.proef_betaling_afronden(uuid, text) to anon;
 
 -- Zolang de Edge Function betaling-starten lokaal nog niet draait, mag de demo rechtstreeks boeken. Alleen lokaal.
-grant execute on function public.boek_losse_les(uuid, text, text) to anon;
+grant execute on function public.boek_losse_les(uuid, text, text, text) to anon;
 grant execute on function public.koop_strippenkaart(uuid, text, text) to anon;
 grant execute on function public.boek_cursus(uuid, text, text) to anon;
 
