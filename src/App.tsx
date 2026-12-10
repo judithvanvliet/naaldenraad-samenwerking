@@ -18,6 +18,7 @@ const Factuur = lazy(() => import("./pages/Factuur"));
 const Boeken = lazy(() => import("./pages/Boeken"));
 const Betalen = lazy(() => import("./pages/Betalen"));
 const MijnLessen = lazy(() => import("./pages/MijnLessen"));
+const Cursussen = lazy(() => import("./pages/Cursussen"));
 
 // Proefversie voor Judith (vite build --mode proef): staat in een submap op GitHub Pages, dus routes achter een #,
 // met een vaste balk bovenaan, en de startpagina is de agenda.
@@ -39,6 +40,7 @@ const App = () => (
         <Route path="/wachtwoord-nieuw" element={<WachtwoordNieuw />} />
         <Route path="/account" element={<Account />} />
         <Route path="/account/factuur/:nummer" element={<Factuur />} />
+        <Route path="/cursussen" element={<Cursussen />} />
         <Route path="/boeken" element={<Boeken />} />
         <Route path="/boeken/betalen/:id" element={<Betalen />} />
         <Route path="/mijn/:code" element={<MijnLessen />} />

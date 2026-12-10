@@ -26,6 +26,7 @@ const Kader = ({ titel, proef, children }: { titel: string; proef: boolean; chil
             <h1 className="m-0 font-kop text-3xl font-medium text-magenta">{titel}</h1>
             <nav aria-label="Boeken" className="flex flex-wrap gap-x-5 font-semibold">
               <Link to="/boeken" className="inline-flex min-h-[44px] items-center">Agenda</Link>
+              <Link to="/cursussen" className="inline-flex min-h-[44px] items-center">Cursussen</Link>
               {code && <Link to={`/mijn/${code}`} className="inline-flex min-h-[44px] items-center">Mijn lessen</Link>}
               <Link to="/account" className="inline-flex min-h-[44px] items-center">Mijn account</Link>
               <Link to="/" reloadDocument className="inline-flex min-h-[44px] items-center">Naar de site</Link>
