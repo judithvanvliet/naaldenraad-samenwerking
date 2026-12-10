@@ -237,6 +237,41 @@ var VRAGEN = {
           keuzes: ["Tot 24 uur voor de les", "Tot 48 uur voor de les", "Tot een week voor de les", "Anders, ik schrijf het hieronder"]
         }
       ]
+    },
+    {
+      id: "t-cursussen", titel: "Je cursusinformatie van 10 december",
+      uitleg: "Je stuurde ons een document over je cursussen. De teksten staan nu op een nieuwe pagina Cursussen in de proefversie. Een paar dingen staan er nog niet in.",
+      vragen: [
+        {
+          id: "v-cursustekst", vraag: "Kloppen de teksten op de pagina Cursussen?",
+          weten: "We namen je teksten over en verbeterden alleen een paar taalfoutjes. De inhoud is van jou. Je vindt de pagina in de proefversie via Cursussen bovenaan.",
+          waarom: "Deze teksten komen op de site. Mensen lezen daar wat een cursus inhoudt voordat ze boeken.",
+          keuzes: ["Ja, zo is het goed", "Ik heb opmerkingen, zie hieronder"]
+        },
+        {
+          id: "v-basiscursus-boeken", vraag: "Boeken mensen de basiscursus via de Volksuniversiteit Noordwijk?",
+          weten: "Eind november schreef je dat de beginnerscursus onder de naam van de Volksuniversiteit loopt en dat boeken via hen gaat. In je nieuwe document staat dat niet meer.",
+          waarom: "Op de pagina staat nu dat je deze cursus via de Volksuniversiteit boekt. Boeken mensen hem bij jou, dan zetten we hem in de agenda.",
+          keuzes: ["Ja, via de Volksuniversiteit", "Nee, bij mij op de site", "Allebei"]
+        },
+        {
+          id: "v-upcycle-plan", vraag: "Wanneer begint de upcycle-cursus en wat kost hij?",
+          weten: "Het worden zes lessen van twee uur. Volgens je document moet de cursus nog worden ingepland.",
+          waarom: "Dan zetten we hem als cursus in de agenda, net als Kleding herstellen. Weet je het nog niet, dan zetten we hem er later in."
+        },
+        {
+          id: "v-kleding-opzet", vraag: "Hoe ziet de cursus Kleding herstellen eruit?",
+          weten: "In de proefversie staat hij als zes lessen van twee uur, om de week op woensdagochtend. Je document noemt geen duur en geen aantal lessen.",
+          waarom: "Dit staat op de pagina Cursussen en in de agenda.",
+          keuzes: ["Zo klopt het", "Het is anders, zie hieronder"]
+        },
+        {
+          id: "v-plekken-eigen-project", vraag: "Hoeveel mensen kunnen meedoen aan Werken aan je eigen project?",
+          weten: "In je document staan zes naaimachines. In de agenda staat deze les nu met acht plekken. Bij de Kids Studio noem je zelf zes plekken.",
+          waarom: "Is een les vol, dan sluit het boeken voor die les.",
+          keuzes: ["Zes", "Acht, want sommigen nemen een eigen machine mee", "Anders, zie hieronder"]
+        }
+      ]
     }
   ]
 };
