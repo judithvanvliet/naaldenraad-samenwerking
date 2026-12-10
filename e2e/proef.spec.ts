@@ -290,3 +290,23 @@ test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislu
   await page.getByRole("button", { name: "Ja, zeg af" }).click();
   await expect(page.getByText("Je hebt Kids Studio afgezegd. Het lesgeld krijg je niet terug.")).toBeVisible();
 });
+
+test("Judith plant een les op een kwartier; een andere minuut wordt geweigerd", async ({ page }) => {
+  await page.goto("./#/beheer");
+  await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
+  await expect(page.getByRole("heading", { name: "Rooster en deelnemers" })).toBeVisible();
+
+  const formulier = page.locator("form").filter({ has: page.getByRole("heading", { name: "Les toevoegen" }) });
+  const tijd = formulier.getByLabel("Tijd");
+  await expect(tijd).toHaveAttribute("step", "900");
+  await formulier.getByLabel("Les").selectOption({ label: "Kids Studio" });
+  await formulier.getByLabel("Datum").fill("2027-01-13");
+
+  await tijd.fill("10:10");
+  await formulier.getByRole("button", { name: "Toevoegen" }).click();
+  await expect(page.getByText("Een les begint op een heel uur, een half uur of een kwartier")).toBeVisible();
+
+  await tijd.fill("10:15");
+  await formulier.getByRole("button", { name: "Toevoegen" }).click();
+  await expect(page.getByText(/Kids Studio op .* om 10:15 staat in de agenda/)).toBeVisible();
+});

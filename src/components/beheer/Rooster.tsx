@@ -4,6 +4,10 @@ import { dag, tijd } from "@/lib/boeken";
 import { cn } from "@/lib/utils";
 import Kalender, { type KalenderLes } from "@/components/beheer/Kalender";
 
+// Keuze Judith (blad Vragen, v-starttijd): een les begint op een heel uur, een half uur of een kwartier.
+const KWARTIER_FOUT = "Een les begint op een heel uur, een half uur of een kwartier, bijvoorbeeld 10:00, 10:15, 10:30 of 10:45.";
+const opKwartier = (tijd: string) => /^\d{2}:(00|15|30|45)(:00)?$/.test(tijd);
+
 // Rooster en deelnemerslijst in /beheer (demo boeken en betalen).
 // Lezen en de twee handelingen (niet gekomen, les verplaatsen) lopen via functies in de database;
 // een lesmoment toevoegen is een gewone insert die RLS alleen aan beheerders toestaat.
@@ -75,6 +79,7 @@ const Rooster = () => {
   const [verplaats, setVerplaats] = useState({ datum: "", tijd: "" });
   const lesVerplaatsen = (m: Moment) => {
     if (!verplaats.datum || !verplaats.tijd) return setFout("Kies een nieuwe datum en tijd.");
+    if (!opKwartier(verplaats.tijd)) return setFout(KWARTIER_FOUT);
     const begint = new Date(`${verplaats.datum}T${verplaats.tijd}`);
     if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
     const n = m.deelnemers.filter((d) => d.status === "geboekt").length;
@@ -90,6 +95,7 @@ const Rooster = () => {
     e.preventDefault();
     const soort = soorten.find((s) => s.id === nieuw.soort);
     if (!soort || !nieuw.datum || !nieuw.tijd) return setFout("Kies een les, een datum en een tijd.");
+    if (!opKwartier(nieuw.tijd)) return setFout(KWARTIER_FOUT);
     // De browser rekent datum en tijd om vanuit de tijdzone van dit apparaat (in Nederland: Nederlandse tijd).
     const begint = new Date(`${nieuw.datum}T${nieuw.tijd}`);
     if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
@@ -198,7 +204,7 @@ const Rooster = () => {
                       </div>
                       <div className="flex flex-col gap-1">
                         <label htmlFor={`vp-tijd-${m.id}`} className="font-bold">Nieuwe tijd</label>
-                        <input id={`vp-tijd-${m.id}`} type="time" step={1800} value={verplaats.tijd} onChange={(e) => setVerplaats({ ...verplaats, tijd: e.target.value })} className="invoer" />
+                        <input id={`vp-tijd-${m.id}`} type="time" step={900} value={verplaats.tijd} onChange={(e) => setVerplaats({ ...verplaats, tijd: e.target.value })} className="invoer" />
                       </div>
                       <button type="button" disabled={bezig} onClick={() => lesVerplaatsen(m)} className={knopKlein}>
                         Les verplaatsen
@@ -233,7 +239,7 @@ const Rooster = () => {
           </label>
           <label className="flex flex-col gap-1 font-bold">
             Tijd
-            <input type="time" value={nieuw.tijd} onChange={(e) => setNieuw({ ...nieuw, tijd: e.target.value })} className="invoer font-normal" />
+            <input type="time" step={900} value={nieuw.tijd} onChange={(e) => setNieuw({ ...nieuw, tijd: e.target.value })} className="invoer font-normal" />
           </label>
           <label className="flex w-28 flex-col gap-1 font-bold">
             Plekken
