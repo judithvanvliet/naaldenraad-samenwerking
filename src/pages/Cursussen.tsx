@@ -1,9 +1,24 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import Kader, { kaart } from "@/components/boeken/Kader";
-import { CURSUSINFO } from "@/lib/cursusinfo";
+import Kader, { kaart, knopPrimair } from "@/components/boeken/Kader";
+import { CURSUSINFO, type Cursusinfo } from "@/lib/cursusinfo";
 
 const PROEF = import.meta.env.VITE_PROEF === "true";
+const ZICHTBAAR = CURSUSINFO.filter((c) => !c.verborgen);
+
+/** Knop naar het boeken: de agenda, of een site van buiten als de cursus daar geboekt wordt. */
+const BoekKnop = ({ c }: { c: Cursusinfo }) =>
+  c.boeken ? (
+    <p className="m-0">
+      <a href={c.boeken.url} target="_blank" rel="noopener noreferrer" className={`${knopPrimair} inline-flex min-h-[44px] items-center no-underline`}>
+        {c.boeken.knop}
+      </a>
+    </p>
+  ) : (
+    <p className="m-0">
+      <Link to="/boeken" className={`${knopPrimair} inline-flex min-h-[44px] items-center no-underline`}>Naar de agenda om te boeken</Link>
+    </p>
+  );
 
 /** Wat elke cursus en les inhoudt. Prijzen en data staan in de agenda, die komen uit de database. */
 const Cursussen = () => {
@@ -26,7 +41,7 @@ const Cursussen = () => {
           <Link to="/boeken">agenda</Link>.
         </p>
         <ul className="m-0 flex flex-wrap gap-x-5 gap-y-1 pl-0 font-semibold [list-style:none]">
-          {CURSUSINFO.map((c) => (
+          {ZICHTBAAR.map((c) => (
             <li key={c.id}>
               {/* De proefversie gebruikt routes achter een #, dus een gewoon anker zou de route wijzigen: zelf scrollen. */}
               <a
@@ -44,7 +59,7 @@ const Cursussen = () => {
         </ul>
       </nav>
 
-      {CURSUSINFO.map((c) => (
+      {ZICHTBAAR.map((c) => (
         <section key={c.id} id={c.id} className={`${kaart} flex scroll-mt-4 flex-col gap-3`} aria-labelledby={`${c.id}-kop`}>
           <div className="flex flex-col gap-1">
             <h2 id={`${c.id}-kop`} className="kop-h2">{c.titel}</h2>
@@ -56,16 +71,13 @@ const Cursussen = () => {
             <dt className="font-semibold">Inbegrepen</dt>
             <dd className="m-0">{c.inbegrepen}</dd>
           </dl>
+          {c.boeken && <p className="m-0 font-semibold">{c.boeken.tekst}</p>}
+          <BoekKnop c={c} />
           {c.alineas.map((a, i) => (
             <p key={i} className="m-0">{a}</p>
           ))}
-          {c.boeken ? (
-            <p className="m-0 font-semibold">{c.boeken}</p>
-          ) : (
-            <p className="m-0">
-              <Link to="/boeken" className="font-semibold">Naar de agenda</Link>
-            </p>
-          )}
+          {c.boeken && <p className="m-0 font-semibold">{c.boeken.tekst}</p>}
+          <BoekKnop c={c} />
         </section>
       ))}
     </Kader>

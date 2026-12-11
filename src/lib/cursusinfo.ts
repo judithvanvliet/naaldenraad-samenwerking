@@ -11,24 +11,30 @@ export type Cursusinfo = {
   voorWie: string;
   inbegrepen: string;
   alineas: string[];
-  /** Hoe je meedoet, als dat niet via de agenda gaat. */
-  boeken?: string;
+  /** Hoe je meedoet, als dat niet via de agenda gaat: een zin en een link naar buiten. */
+  boeken?: { tekst: string; knop: string; url: string };
+  /** Nog niet op de pagina, bijvoorbeeld omdat de cursus nog niet is ingepland. */
+  verborgen?: boolean;
 };
 
 export const CURSUSINFO: Cursusinfo[] = [
   {
     id: "basiscursus",
     titel: "Basiscursus",
-    opzet: "6 lessen van 2 uur",
+    opzet: "6 lessen van 2 uur, via de Volksuniversiteit Noordwijk",
     voorWie:
       "Iedereen die basiskennis wil opdoen of wiens naaikunsten flink zijn weggezakt. We nemen de naaimachine stap voor stap door en beginnen met een eenvoudig project.",
-    inbegrepen: "Gebruik van de naaimachine, werkboek, oefenstoffen, koffie of thee en een koekje.",
+    inbegrepen: "Gebruik van de naaimachine, werkboek, oefenstoffen en koffie of thee.",
     alineas: [
       "Lijkt het je leuk om te leren werken met de naaimachine? In zes lessen leer je de basis van het naaien. Eerst leer je de machine kennen: hoe je hem inrijgt en instelt, hoe je de stof stikt en welke steken er allemaal zijn.",
       "Als dat een beetje gaat, maken we verspreid over de lessen twee dingen: een totebag en een etui. Ik leg stap voor stap uit wat de bedoeling is en je maakt het onder begeleiding zelf. Na de basiscursus heb je dus meteen twee zelfgemaakte items en de basiskennis om daarna verder te gaan.",
       "Alle benodigdheden zijn er, van tools tot fournituren en stoffen. Heb je een stofje liggen dat je graag wilt gebruiken? Neem het dan vooral mee. Er staan zes naaimachines klaar, en wil je leren naaien op je eigen machine van thuis, dan mag je die natuurlijk meenemen.",
     ],
-    boeken: "Deze cursus boek je via de Volksuniversiteit Noordwijk.",
+    boeken: {
+      tekst: "Voor deze cursus schrijf je je in via de Volksuniversiteit Noordwijk.",
+      knop: "Inschrijven bij de Volksuniversiteit",
+      url: "https://www.vu-noordwijk.nl/activiteiten/naald-raad",
+    },
   },
   {
     id: "kleding-herstellen-en-maken",
@@ -36,7 +42,7 @@ export const CURSUSINFO: Cursusinfo[] = [
     opzet: "6 lessen van 2 uur",
     voorWie:
       "Iedereen die de basis van de naaimachine al kent en de stap wil zetten naar het herstellen en maken van kleding. We oefenen eerst handige en creatieve reparatietechnieken en maken daarna samen een eigen mouwloos vest.",
-    inbegrepen: "Gebruik van de naaimachine, werkboek (mag mee naar huis), oefenstoffen, koffie of thee en een koekje.",
+    inbegrepen: "Gebruik van de naaimachine, werkboek (mag mee naar huis), oefenstoffen en koffie of thee.",
     alineas: [
       "Kun je al een beetje naaien en wil je leren hoe je je favoriete kleding een tweede leven geeft en zelf iets nieuws maakt? In deze cursus krijg je tips voor het repareren en veranderen van kleding, en maak je een nieuw kledingstuk.",
       "We beginnen met praktische technieken om kleding te herstellen en aan te passen. Je leert onder andere een kledingstuk inkorten of verlengen, een gat onzichtbaar dichtmaken en met de naaimachine een knoopsgat maken. Daarnaast gaan we creatief aan de slag met zichtbare reparaties: je maakt je eigen patches om gaten te dichten en werkt vlekken of gaatjes stijlvol weg met borduurwerk.",
@@ -48,9 +54,11 @@ export const CURSUSINFO: Cursusinfo[] = [
     id: "upcycle-cursus",
     titel: "Upcycle-cursus",
     opzet: "6 lessen van 2 uur, wordt nog ingepland",
+    // Judith 11-12 (v-upcycle-plan): nog niet ingepland, voorlopig niet op de pagina.
+    verborgen: true,
     voorWie:
       "Iedereen met basiskennis van de naaimachine die oude kleding of oud textiel op een creatieve en duurzame manier wil veranderen of omtoveren tot iets nieuws.",
-    inbegrepen: "Gebruik van de naaimachine, werkboek, basisfournituren, koffie of thee en een koekje.",
+    inbegrepen: "Gebruik van de naaimachine, werkboek, basisfournituren en koffie of thee.",
     alineas: [
       "Wereldwijd is er een enorm overschot aan kleding en textiel. Veel mooie stoffen en kledingstukken belanden onnodig op de afvalberg of blijven achter in de kast liggen, en dat is zonde, want met een beetje creativiteit geef je ze makkelijk een tweede leven.",
       "In deze cursus van zes weken werk je onder begeleiding aan je eigen upcycleproject. Je neemt zelf een of meer kledingstukken mee, oude stoffen zoals tafelkleden of gordijnen, of een combinatie daarvan. Samen kijken we wat er kan: hoe veranderen we het model zodat het weer helemaal bij je past, of hoe toveren we het om tot iets nieuws?",
@@ -64,7 +72,7 @@ export const CURSUSINFO: Cursusinfo[] = [
     opzet: "Les van 2 uur, per keer te boeken",
     voorWie:
       "De (licht) gevorderde naaister die zelfstandig met een naaimachine overweg kan en graag onder begeleiding aan een eigen project werkt.",
-    inbegrepen: "Gebruik van de naaimachine, tools en basisfournituren, advies, koffie of thee en een koekje.",
+    inbegrepen: "Gebruik van de naaimachine, tools en basisfournituren, advies en koffie of thee.",
     alineas: [
       "Heb je al naai-ervaring, maar kom je thuis soms niet uit een ingewikkeld patroon of een lastige techniek? Of vind je het gewoon gezellig om samen met anderen aan een eigen project te werken? In deze les van twee uur werk je aan je eigen idee.",
       "Neem je eigen patroon, stof of die oude jeans die je wilt upcyclen mee. Ik help je met de moeilijke stapjes, zoals het doorgronden van de werkbeschrijving, het inzetten van een lastige rits of het aanpassen van de pasvorm, zodat je weer vooruitkomt en toewerkt naar een mooi eindresultaat.",
