@@ -272,6 +272,36 @@ var VRAGEN = {
           keuzes: ["Zes", "Acht, want sommigen nemen een eigen machine mee", "Anders, zie hieronder"]
         }
       ]
+    },
+    {
+      id: "t-koppelen", titel: "Je mailbox en Mollie aan je site koppelen",
+      uitleg: "Je hebt een mailbox bij Mijndomein en een account bij Mollie. Je site kan er nog niet bij. Daarvoor heeft de site het wachtwoord van je mailbox en een sleutel van Mollie nodig. Een sleutel is een lange code waarmee je site bij Mollie betalingen regelt. Mollie geeft je er twee, een om te testen en een voor echte betalingen, en de site gebruikt er één tegelijk. Schrijf een wachtwoord of sleutel nooit hier op en ook niet in een mail. Wij vragen je er nooit om, ook niet aan de telefoon. Ze komen in een afgesloten deel bij je eigen database te staan, waar ze daarna niet meer op het scherm te lezen zijn. Met de vier vragen hieronder weten wij wat er klaarstaat en hoe je het wilt doen.",
+      vragen: [
+        {
+          id: "v-mollie-goedgekeurd", vervolgOp: "v-mollie-aanvraag", vraag: "Heeft Mollie je account helemaal goedgekeurd?",
+          weten: "Je schreef dat het aanvragen van je account gelukt is. Of Mollie de controle van je gegevens heeft afgerond, weten wij niet.",
+          waarom: "Echte betalingen kunnen pas na de goedkeuring. Vraagt Mollie nog iets van je, schrijf dan in het tekstveld waar het over gaat. Zet er geen nummers of gegevens van jezelf bij.",
+          keuzes: ["Ja, alles is goedgekeurd", "Nee, Mollie vraagt nog iets", "Dat weet ik niet"]
+        },
+        {
+          id: "v-mollie-ideal", vraag: "Staat iDEAL aan in je account bij Mollie?",
+          weten: "Op je site betalen mensen met iDEAL. Bij Mollie zet je zelf aan welke manieren van betalen je aanbiedt. Mollie vraagt ook op welke website je betalingen ontvangt.",
+          waarom: "Staat iDEAL uit, dan mislukt elke betaling op je site. Bij de website hoort naaldenraad.nl te staan. Weet je niet waar je dit vindt, dan kijken we er samen naar.",
+          keuzes: ["Ja, iDEAL staat aan en mijn site staat erbij", "iDEAL staat aan, mijn site staat er nog niet bij", "iDEAL staat nog uit", "Ik weet niet waar ik dit vind"]
+        },
+        {
+          id: "v-mailbox-inlog", vraag: "Met welk adres log je in bij je mailbox van Mijndomein?",
+          weten: "Je hebt nu een adres dat met info@ begint en een adres dat met judith@ begint. Of dat twee mailboxen zijn of één mailbox met twee adressen, weten wij niet.",
+          waarom: "De site leest en verstuurt de mail van cursisten via info@. Daarvoor logt de site in met het adres en het wachtwoord van die mailbox. Is het één mailbox met twee adressen, dan maken we eerst een eigen mailbox voor info@, zodat de site niet bij je eigen post kan. Schrijf hier alleen op met welk adres je inlogt, niet het wachtwoord.",
+          keuzes: ["Met info@", "Met judith@", "Dat weet ik niet"]
+        },
+        {
+          id: "v-koppelen-hoe", vraag: "Hoe wil je het wachtwoord en de sleutels in je database zetten?",
+          weten: "Het gaat om het wachtwoord van je mailbox en de sleutel van Mollie. Wij willen ze niet per mail of bericht ontvangen en hoeven ze ook niet te zien.",
+          waarom: "Het duurt ongeveer een half uur. Jij logt in bij Mollie en Mijndomein, en wij wijzen aan waar alles moet staan. Op het moment dat je het wachtwoord of de sleutel plakt, deel je je scherm even niet. Daarna doen we een testbetaling. Schrijf in het tekstveld welke dagen je passen.",
+          keuzes: ["Samen in een videogesprek", "Samen bij mij aan tafel"]
+        }
+      ]
     }
   ]
 };

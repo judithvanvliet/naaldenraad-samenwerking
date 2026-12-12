@@ -20,7 +20,7 @@
               op het blad Zo werkt je site. */
 var STAPPENPLAN = {
   titel: "Naar boeken en betalen",
-  versie: "2026-12-10",
+  versie: "2026-12-12",
   kort: "Je site staat live. Vanaf 10 december kunnen ouders de gratis proefworkshop voor kinderen boeken. Daarna volgt betaald boeken, en die datum kiezen we samen. Dat is een indicatie, geen toezegging.",
   beeld: { start: "Je site staat live", doel: "Bezoekers boeken en betalen op je site" },
   groepen: [
@@ -83,6 +83,26 @@ var STAPPENPLAN = {
           id: "s-toegang", wie: "samen", titel: "Eigen inlog voor TankeSmed, gedeelde inlog weg",
           wat: "Jij geeft ons een eigen inlog in je database en een eigen sleutel bij je website. Daarna vervalt de inlog die we nu delen.",
           waarom: "Zo zie jij wie er bij je gegevens kan, en kun je onze toegang altijd zelf intrekken."
+        },
+        {
+          id: "k-mailwachtwoord", wie: "klant", titel: "Een nieuw wachtwoord kiezen voor de mailbox van info@",
+          wat: "Je kiest bij Mijndomein een nieuw wachtwoord voor de mailbox van info@. Neem een wachtwoord dat je nergens anders gebruikt en bewaar het bij je andere wachtwoorden. Stuur het niet naar ons. Lees je deze mailbox ook op je telefoon, dan vul je daar het nieuwe wachtwoord in.",
+          waarom: "De site logt met dit wachtwoord in om je mail te lezen en te versturen. Wil je dat later stoppen, dan wijzig je het wachtwoord en kan de site er niet meer bij."
+        },
+        {
+          id: "k-mollie-sleutels", wie: "klant", titel: "De sleutels van Mollie opzoeken",
+          wat: "In je account bij Mollie staan twee sleutels, een om te testen en een voor echte betalingen. Je zoekt de pagina op waar ze staan, zodat je hem bij onze afspraak snel opent. Kopieer de sleutels niet naar een mail of een bericht.",
+          waarom: "Met de testsleutel proberen we het betalen zonder echt geld. De sleutel voor echte betalingen komt er pas in als de verwerkersovereenkomst getekend is en jij zegt dat het open mag."
+        },
+        {
+          id: "s-koppelen", wie: "samen", titel: "Je mailbox en Mollie koppelen aan je site",
+          wat: "In een afspraak van ongeveer een half uur zet je de testsleutel van Mollie in het afgesloten deel bij je database. Jij logt in en wij wijzen de weg. Tijdens het plakken deel je je scherm even niet. Het wachtwoord van je mailbox volgt als de verwerkersovereenkomst getekend is, want daarna staat er mail van je cursisten in je database. We koppelen de mailbox alleen als info@ een eigen mailbox is.",
+          waarom: "Zo gaan je wachtwoord en je sleutel niet per mail of bericht rond, en weet jij waar ze staan. Wij vragen je er nooit om, ook niet aan de telefoon."
+        },
+        {
+          id: "s-koppeling-proef", wie: "samen", titel: "Een testbetaling en een testmail",
+          wat: "Direct na het koppelen doen we één betaling met de testsleutel. Is de mailbox gekoppeld, dan sturen we een mail vanaf info@ en kijken we of een antwoord in het beheer van je site aankomt.",
+          waarom: "Dan weten we dat de koppeling werkt. Voor echte betalingen doen we later samen nog een proefboeking."
         }
       ]
     },
