@@ -20,7 +20,7 @@
               op het blad Zo werkt je site. */
 var STAPPENPLAN = {
   titel: "Naar boeken en betalen",
-  versie: "2026-12-12",
+  versie: "2026-12-14",
   kort: "Je site staat live. Vanaf 10 december kunnen ouders de gratis proefworkshop voor kinderen boeken. Daarna volgt betaald boeken, en die datum kiezen we samen. Dat is een indicatie, geen toezegging.",
   beeld: { start: "Je site staat live", doel: "Bezoekers boeken en betalen op je site" },
   groepen: [
@@ -125,7 +125,8 @@ var STAPPENPLAN = {
         { id: "w-deelnemers", wie: "wij", titel: "De deelnemerslijst in je beheer", wat: "Je ziet voornaam, telefoonnummer en e-mailadres. Een afdruk toont alleen voor- en achternaam. Een deelnemer ziet alleen de eigen aanmelding.", waarom: "Je kunt iedereen bereiken als een les niet doorgaat." },
         { id: "w-privacy", wie: "wij", titel: "De privacyverklaring bijwerken", wat: "Wij schrijven erbij hoe we omgaan met accounts en adresgegevens, ook van ouders die voor hun kind boeken. Ook dat de gegevens in je database staan en dat we ze verwijderen na een periode zonder activiteit. Je krijgt de tekst hier ter beoordeling.", waarom: "Bij boeken vraag je meer gegevens dan nu." },
         { id: "w-reservekopie", wie: "wij", titel: "Elke nacht een reservekopie", wat: "Zodra er echte accounts zijn, maken wij elke nacht een kopie van je database.", waarom: "Bij een storing kunnen we terug naar de stand van de nacht ervoor." },
-        { id: "k-vakantieactiviteit", wie: "klant", titel: "De workshop aanmelden als vakantieactiviteit", wat: "Op 11 december zet je de workshop online bij het lokale platform voor vakantieactiviteiten, met kerstvakantieactiviteit in de kop.", waarom: "Ouders klikken door naar je site en melden zich daar aan. Zo kun je ze later mailen." }
+        { id: "k-vakantieactiviteit", wie: "klant", titel: "De workshop aanmelden als vakantieactiviteit", wat: "Op 11 december zet je de workshop online bij het lokale platform voor vakantieactiviteiten, met kerstvakantieactiviteit in de kop.", waarom: "Ouders klikken door naar je site en melden zich daar aan. Zo kun je ze later mailen." },
+        { id: "k-lesblok-kids", wie: "klant", titel: "Een lesblok voor de Kids Studio op je site zetten", wat: "Je voegt in het beheer van je site een lesblok toe met Kids of Kinder in de titel, bijvoorbeeld Kids Studio. Dat doe je op de plek waar je ook je andere lesblokken aanpast. Daarna kiest een ouder in het aanmeldformulier Voor mijn kind.", waarom: "Op je site staat een blok over de gratis proefles, met een knop naar het aanmeldformulier. Met een lesblok voor kinderen geeft een ouder daar aan dat het om een kind gaat, en zie jij in je beheer welke aanmeldingen voor de Kids Studio zijn. De ouder vult alleen de eigen voornaam en het e-mailadres in. De naam van het kind vragen we pas bij het boeken." }
       ]
     },
     {
