@@ -1,5 +1,6 @@
 /* Blad Vragen. De inhoud staat in gegevens/vragen.js (VRAGEN). Voorvoegsel: vr. */
-var VR = { net: {} };   /* in deze sessie beantwoord; blijft zichtbaar tot een ander filter */
+var VR = { net: {}, sort: "onderwerp" };   /* net: in deze sessie beantwoord; blijft zichtbaar tot een ander filter.
+                                            sort: onderwerp, soort of datum. */
 
 function vrAlle() {
   var a = [];
@@ -43,6 +44,26 @@ KB_ACTIES["vr-bewaar"] = function (el) {
   vrSla(id, { oordeel: a.oordeel, waarde: a.waarde, antwoord: tekst });
 };
 KB_ACTIES["vr-filter"] = function (el) { KB.filter.vragen = el.getAttribute("data-filter"); VR.net = {}; kbTeken(); };
+KB_ACTIES["vr-sort"] = function (el) { VR.sort = el.getAttribute("data-sort"); kbTeken(); };
+
+/* Soort vraag, uit de vorm van de vraag zelf: een vervolgvraag, een vraag met knoppen of een open vraag. */
+function vrSoort(v) {
+  if (v.vervolgOp) return "vervolg";
+  return (v.keuzes || []).length ? "keuze" : "open";
+}
+var VR_SOORTEN = [["keuze", "Vragen met keuzes"], ["open", "Open vragen"], ["vervolg", "Vervolgvragen"]];
+function vrThemaVan(id) {
+  var r = null;
+  ((typeof VRAGEN !== "undefined" && VRAGEN.themas) || []).forEach(function (t) {
+    (t.vragen || []).forEach(function (v) { if (v.id === id) r = t; });
+  });
+  return r;
+}
+/* Moment van beantwoorden: het laatste opgeslagen antwoord. Zonder antwoord: null. */
+function vrWanneer(v) {
+  var a = kbAntwoord("vragen", v.id);
+  return vrBeantwoord(a) && a.bijgewerkt_op ? a.bijgewerkt_op : null;
+}
 
 function vrVraag(v) {
   var a = kbAntwoord("vragen", v.id), sleutel = "vragen|" + v.id, kan = kbKanOpslaan() && !KB.bewaar;
@@ -56,6 +77,11 @@ function vrVraag(v) {
     h += '<p class="vervolg">Vervolg op ' + kbU("je", "uw") + " antwoord"
       + (eerder ? " van " + kbDatum(eerder.bijgewerkt_op) : "") + "</p>"
       + (zei ? '<blockquote class="eerder">' + kbH(zei) + "</blockquote>" : "");
+  }
+  if (VR.sort !== "onderwerp") {
+    var th = vrThemaVan(v.id), op = vrWanneer(v);
+    h += '<p class="vervolg">' + kbH(th ? th.titel : "")
+      + (op ? " · beantwoord op " + kbDatum(op) : " · nog niet beantwoord") + "</p>";
   }
   h += "<h3>" + kbT(v.vraag) + "</h3>";
   if (v.weten) h += '<p class="bij"><b>Wat we nu weten</b> ' + kbT(v.weten) + "</p>";
@@ -84,17 +110,42 @@ function vrBlad() {
   h += '<div class="filter">' + [["open", "Open (" + nOpen + ")"], ["beantwoord", "Beantwoord (" + (alle.length - nOpen) + ")"], ["alles", "Alles (" + alle.length + ")"]].map(function (x) {
     return '<button class="chip' + (f === x[0] ? " nu" : "") + '" data-actie="vr-filter" data-filter="' + x[0] + '">' + x[1] + "</button>";
   }).join("") + "</div>";
+  h += '<div class="filter" aria-label="Sorteren"><span class="sort-label">Sorteren:</span>'
+    + [["onderwerp", "Per onderwerp"], ["soort", "Per soort vraag"], ["datum", "Wanneer beantwoord"]].map(function (x) {
+      return '<button class="chip' + (VR.sort === x[0] ? " nu" : "") + '" data-actie="vr-sort" data-sort="' + x[0] + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
   var getoond = 0;
-  ((typeof VRAGEN !== "undefined" && VRAGEN.themas) || []).forEach(function (t) {
-    var lijst = (t.vragen || []).filter(function (v) {
-      var b = vrBeantwoord(kbAntwoord("vragen", v.id));
-      return f === "alles" || (f === "open" ? (!b || VR.net[v.id]) : b);
-    });
+  function past(v) {
+    var b = vrBeantwoord(kbAntwoord("vragen", v.id));
+    return f === "alles" || (f === "open" ? (!b || VR.net[v.id]) : b);
+  }
+  function groep(titel, uitleg, lijst) {
     if (!lijst.length) return;
     getoond += lijst.length;
-    h += '<section class="thema"><h3 class="thema-kop">' + kbH(t.titel) + "</h3>" + (t.uitleg ? '<p class="intro">' + kbT(t.uitleg) + "</p>" : "")
-      + lijst.map(vrVraag).join("") + "</section>";
-  });
+    h += '<section class="thema">' + (titel ? '<h3 class="thema-kop">' + kbH(titel) + "</h3>" : "")
+      + (uitleg ? '<p class="intro">' + kbT(uitleg) + "</p>" : "") + lijst.map(vrVraag).join("") + "</section>";
+  }
+  if (VR.sort === "soort") {
+    VR_SOORTEN.forEach(function (s) {
+      groep(s[1], "", vrAlle().filter(function (v) { return vrSoort(v) === s[0] && past(v); }));
+    });
+  } else if (VR.sort === "datum") {
+    /* Nieuwste antwoord bovenaan; vragen zonder antwoord onderaan, in hun gewone volgorde. */
+    var lijst = vrAlle().filter(past), volg = {};
+    lijst.forEach(function (v, i) { volg[v.id] = i; });
+    lijst.sort(function (x, y) {
+      var a = vrWanneer(x), b = vrWanneer(y);
+      if (a && b) return new Date(b) - new Date(a);
+      if (a) return -1;
+      if (b) return 1;
+      return volg[x.id] - volg[y.id];
+    });
+    groep("", "", lijst);
+  } else {
+    ((typeof VRAGEN !== "undefined" && VRAGEN.themas) || []).forEach(function (t) {
+      groep(t.titel, t.uitleg, (t.vragen || []).filter(past));
+    });
+  }
   if (!getoond) h += '<p class="leeg">' + (f === "open" ? "Er staan geen vragen open." : "Hier staat nog niets.") + "</p>";
   return h;
 }

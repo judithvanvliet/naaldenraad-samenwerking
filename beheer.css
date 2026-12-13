@@ -61,6 +61,7 @@ a.knop:hover { background: color-mix(in srgb, var(--steun) 85%, black); }
 .keuzes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .filter, .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .chip, .tab { font: inherit; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid #b9c0bd; background: var(--wit); color: var(--inkt); cursor: pointer; }
+.sort-label { align-self: center; font-size: .9rem; color: var(--let); }
 .chip.nu, .tab.nu { background: var(--steun); border-color: var(--steun); color: var(--wit); }
 
 .thema-kop { border-bottom: 1px solid var(--lijn); padding-bottom: 4px; }
