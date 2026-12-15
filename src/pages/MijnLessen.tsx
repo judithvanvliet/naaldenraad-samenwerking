@@ -178,6 +178,7 @@ const MijnLessen = () => {
                       <div className="flex flex-col gap-3 rounded-xl bg-white p-4">
                         <p className="m-0 font-semibold">Kies de les waar je naartoe wilt.</p>
                         <Agenda
+                          plat
                           lessen={aanbod.agenda.filter(
                             (l) =>
                               l.status === "gepland" &&

@@ -40,9 +40,9 @@ const Cursussen = () => {
           Hier lees je wat elke cursus en les inhoudt. Data, prijzen en vrije plekken vind je in de{" "}
           <Link to="/boeken">agenda</Link>.
         </p>
-        <ul className="m-0 flex flex-wrap gap-x-5 gap-y-1 pl-0 font-semibold [list-style:none]">
+        <ul className="m-0 grid grid-cols-1 gap-2 pl-0 [list-style:none] sm:flex sm:flex-wrap">
           {ZICHTBAAR.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="flex">
               {/* De proefversie gebruikt routes achter een #, dus een gewoon anker zou de route wijzigen: zelf scrollen. */}
               <a
                 href={`#${c.id}`}
@@ -50,9 +50,10 @@ const Cursussen = () => {
                   e.preventDefault();
                   document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="inline-flex min-h-[44px] items-center"
+                className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl border-[1.5px] sm:rounded-full border-aubergine bg-creme px-5 py-2 font-semibold text-aubergine no-underline transition-colors hover:bg-aubergine hover:text-white sm:w-auto sm:justify-start"
               >
-                {c.titel}
+                <span>{c.titel}</span>
+                <span aria-hidden="true">↓</span>
               </a>
             </li>
           ))}

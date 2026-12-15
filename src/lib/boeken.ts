@@ -278,6 +278,17 @@ export const datum = (iso: string) => datumFmt.format(new Date(iso));
 export const dagKort = (iso: string) => kortFmt.format(new Date(iso));
 export const dagEnTijd = (iso: string) => `${dag(iso)} om ${tijd(iso)}`;
 
+const maandFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, month: "long", year: "numeric" });
+/** "januari 2027", als kop boven een maand in een lijst. */
+export const maandJaar = (iso: string) => maandFmt.format(new Date(iso));
+
+/** Losse delen van een datum voor een datumtegel: "wo", "23", "dec". */
+export function datumDelen(iso: string): { weekdag: string; nummer: string; maand: string } {
+  const delen = kortFmt.formatToParts(new Date(iso));
+  const deel = (t: Intl.DateTimeFormatPartTypes) => (delen.find((p) => p.type === t)?.value ?? "").replace(".", "");
+  return { weekdag: deel("weekday"), nummer: deel("day"), maand: deel("month") };
+}
+
 export function tijdvak(iso: string, duurMinuten: number): string {
   const eind = new Date(new Date(iso).getTime() + duurMinuten * 60000).toISOString();
   return `${tijd(iso)} – ${tijd(eind)}`;

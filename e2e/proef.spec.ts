@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // Klikbare proefversie voor Judith (vite build --mode proef, alles in de browser).
 // Draaien: npm run build:proef, npx vite preview --mode proef --port 8197, dan
@@ -6,6 +6,15 @@ import { expect, test } from "@playwright/test";
 test.skip(!process.env.E2E_BASIS?.includes("/proef"), "alleen tegen de proefbuild");
 
 /** Telefoon, tablet, laptop en breed scherm: niets mag buiten beeld vallen (geen zijwaarts scrollen). */
+/**
+ * De agenda is een lijst van data; op een breed scherm staan de lessen van één datum ernaast.
+ * Open de n-de datum waarop deze les staat en geef de les terug.
+ */
+const lesOp = async (page: Page, naam: string, n = 0) => {
+  await page.getByRole("list", { name: "Data" }).getByRole("button", { name: naam }).nth(n).click();
+  return page.getByRole("list", { name: /^Lessen op / }).getByRole("listitem").filter({ hasText: naam }).first();
+};
+
 const SCHERMEN = [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
@@ -105,9 +114,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
 
   // Losse les boeken: naam en adres komen uit het account, betalen gaat via het nagebootste betaalscherm.
   await page.goto("./#/boeken");
-  // De agenda is een lijst van dagen met per dag een lijst van lessen: alleen de binnenste regels tellen.
-  const lessen = page.getByRole("listitem").filter({ hasText: "Werken aan je eigen project" }).filter({ hasNot: page.getByRole("listitem") });
-  await lessen.first().getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Werken aan je eigen project")).getByRole("button", { name: "Losse les" }).click();
   await expect(page.getByLabel("Voornaam")).toHaveValue("Bram");
   await expect(page.getByLabel("E-mailadres")).toHaveAttribute("readonly", "");
   await page.getByRole("button", { name: "Naar betalen" }).click();
@@ -136,8 +143,8 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await expect(page.getByRole("heading", { name: "Je strippenkaart staat klaar" })).toBeVisible();
   await page.goto("./#/boeken");
   await expect(page.getByText("nog 5 strippen")).toBeVisible();
-  await expect(lessen.first()).toContainText("Je staat erbij");
-  await lessen.nth(1).getByRole("button", { name: "Boek met strip" }).click();
+  await expect(await lesOp(page, "Werken aan je eigen project")).toContainText("Je staat erbij");
+  await (await lesOp(page, "Werken aan je eigen project", 1)).getByRole("button", { name: "Boek met strip" }).click();
   await expect(page.getByText("Er is één strip van je kaart gegaan.")).toBeVisible();
   await expect(page.getByText("nog 4 strippen")).toBeVisible();
 
@@ -256,14 +263,13 @@ test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislu
     await page.getByRole("button", { name: "Naar betalen" }).click();
     await page.getByRole("button", { name: uitkomst }).click();
   };
-  const kids = page.getByRole("listitem").filter({ hasText: "Kids Studio" }).filter({ hasNot: page.getByRole("listitem") });
 
   // Een mislukte betaling: de plek komt terug.
   await page.goto("./#/boeken");
-  await kids.first().getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Kids Studio")).getByRole("button", { name: "Losse les" }).click();
   await betaal("Betaling mislukt");
   await page.goto("./#/boeken");
-  await expect(kids.first()).toContainText("Nog 6 plekken");
+  await expect(await lesOp(page, "Kids Studio")).toContainText("Nog 6 plekken");
 
   // De cursus als geheel: zes lessen in Mijn lessen, niet zelf af te zeggen.
   // Lessen boeken en kopen staan in twee delen; de agenda is het eerste deel.
@@ -280,7 +286,7 @@ test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislu
 
   // Een losse les verzetten naar de week erna en daarna afzeggen.
   await page.goto("./#/boeken");
-  await kids.first().getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Kids Studio")).getByRole("button", { name: "Losse les" }).click();
   await betaal("Betaling geslaagd");
   await page.getByRole("link", { name: "Naar Mijn lessen" }).click();
   await page.getByRole("button", { name: "Verzetten" }).click();
@@ -346,8 +352,7 @@ test("openingsacties: kaart van drie, korting op een strippenkaart en een code v
   // Losse les betalen: daarna staat er een code op het scherm.
   await page.goto("./#/boeken");
   await expect(page.getByText(/Openingsactie\. Betaal je een losse les, dan krijg je een code voor €\s15,00 korting/)).toBeVisible();
-  const lessen = page.getByRole("listitem").filter({ hasText: "Werken aan je eigen project" }).filter({ hasNot: page.getByRole("listitem") });
-  await lessen.first().getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Werken aan je eigen project")).getByRole("button", { name: "Losse les" }).click();
   await page.getByLabel("Voornaam").fill("Mies");
   await page.getByLabel("E-mailadres").fill("mies@example.com");
   await page.getByRole("button", { name: "Naar betalen" }).click();
@@ -357,7 +362,7 @@ test("openingsacties: kaart van drie, korting op een strippenkaart en een code v
 
   // Een vriendin gebruikt de code: de les kost 15 euro minder. Een tweede keer kan niet.
   await page.goto("./#/boeken");
-  await lessen.nth(1).getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Werken aan je eigen project", 1)).getByRole("button", { name: "Losse les" }).click();
   await page.getByLabel("Voornaam").fill("Noor");
   await page.getByLabel("E-mailadres").fill("noor@example.com");
   await page.getByLabel(/Kortingscode/).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`);
@@ -367,7 +372,7 @@ test("openingsacties: kaart van drie, korting op een strippenkaart en een code v
   await page.getByRole("button", { name: "Betaling geslaagd" }).click();
   await expect(page.getByTestId("kortingscode")).toHaveCount(0);
   await page.goto("./#/boeken");
-  await lessen.nth(2).getByRole("button", { name: "Losse les" }).click();
+  await (await lesOp(page, "Werken aan je eigen project", 2)).getByRole("button", { name: "Losse les" }).click();
   await page.getByLabel("Voornaam").fill("Olga");
   await page.getByLabel("E-mailadres").fill("olga@example.com");
   await page.getByLabel(/Kortingscode/).fill(code);
