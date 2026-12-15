@@ -87,6 +87,7 @@ select pg_temp.verwacht((select count(*) from public.cursusteksten) = (select co
 select pg_temp.faalt($q$update public.cursusteksten set titel = 'x'$q$, '42501', 'een bezoeker wijzigt geen teksten');
 select pg_temp.faalt($q$select * from public.eigen_acties$q$, '42501', 'een bezoeker leest de actietabel niet');
 select pg_temp.faalt($q$select public.beheer_klantkaart('oj-bep@example.test')$q$, '42501', 'een bezoeker mag de klantkaart niet aanroepen');
+select pg_temp.faalt($q$select public.beheer_accounts()$q$, '42501', 'een bezoeker mag de accounts niet opvragen');
 reset role;
 
 -- ============ Ingelogd zonder beheer ============
@@ -95,6 +96,7 @@ set local role authenticated;
 select pg_temp.verwacht((select count(*) from public.eigen_acties) = 0, 'een gewoon account ziet geen acties');
 select pg_temp.faalt($q$select public.beheer_klantkaart('oj-bep@example.test')$q$, 'geen_beheerder', 'klantkaart alleen voor beheerders');
 select pg_temp.faalt($q$select public.beheer_mail_afzenders()$q$, 'geen_beheerder', 'afzenders alleen voor beheerders');
+select pg_temp.faalt($q$select public.beheer_accounts()$q$, 'geen_beheerder', 'accounts alleen voor beheerders');
 select pg_temp.faalt($q$select public.beheer_cursussen()$q$, 'geen_beheerder', 'cursussen beheren alleen voor beheerders');
 select pg_temp.faalt($q$select public.beheer_cursus_opslaan('00000000-0000-0000-0000-0000000ac001', 'X', '', 100, 8)$q$, 'geen_beheerder', 'cursus opslaan alleen voor beheerders');
 select pg_temp.faalt($q$select public.beheer_les_mail_klaarzetten('00000000-0000-0000-0000-0000000ad001', 'Hoi')$q$, 'geen_beheerder', 'deelnemers mailen alleen voor beheerders');
@@ -141,5 +143,18 @@ select pg_temp.verwacht(exists (select 1 from jsonb_array_elements(public.beheer
 select pg_temp.verwacht(jsonb_array_length(public.beheer_klantkaart(' OJ-Hes@example.test ') -> 'lessen') = 2 and not (public.beheer_klantkaart('oj-hes@example.test') ->> 'account')::boolean,
   'de klantkaart toont de komende lessen');
 select pg_temp.verwacht(public.beheer_klantkaart('niemand@example.test') ->> 'naam' is null, 'een onbekend adres geeft een lege kaart');
+reset role;
+
+-- Accounts (migratie 20261215000200)
+insert into public.profielen (id, voornaam, achternaam, telefoon, privacy_versie) values
+  ('00000000-0000-0000-0000-0000000aa001', 'Baas', 'Beheer', '0612345678', 'test'),
+  ('00000000-0000-0000-0000-0000000aa002', 'Gast', 'Ouder', '0612345679', 'test');
+insert into public.kinderen (ouder_id, voornaam) values ('00000000-0000-0000-0000-0000000aa002', 'Pim');
+insert into public.klanten (voornaam, email) values ('Nooit', 'oj-nooit@example.test');
+set local role authenticated;
+create temp table acc on commit drop as select a from jsonb_array_elements(public.beheer_accounts()) a where a ->> 'email' like 'oj-%';
+select pg_temp.verwacht((select (a ->> 'account')::boolean and a ->> 'naam' = 'Gast Ouder' and a -> 'kinderen' = '["Pim"]' from acc where a ->> 'email' = 'oj-gast@example.test'), 'een account staat erin met naam en kind');
+select pg_temp.verwacht((select not (a ->> 'account')::boolean and (a ->> 'lessen')::int = 2 from acc where a ->> 'email' = 'oj-hes@example.test'), 'een betaalde klant zonder account staat erin');
+select pg_temp.verwacht(not exists (select 1 from acc where a ->> 'email' in ('oj-beheer@example.test', 'oj-nooit@example.test')), 'beheerders en niet-betalers staan er niet in');
 reset role;
 rollback;

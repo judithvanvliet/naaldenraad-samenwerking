@@ -11,6 +11,7 @@ import CursussenBeheer from "@/components/beheer/CursussenBeheer";
 import Rooster from "@/components/beheer/Rooster";
 import Kortingsacties from "@/components/beheer/Kortingsacties";
 import Mail from "@/components/beheer/Mail";
+import Accounts from "@/components/beheer/Accounts";
 import Aanmeldingen, { type Aanmelding } from "@/components/beheer/Aanmeldingen";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
@@ -251,6 +252,7 @@ const BLOKKEN = [
   { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
   { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },
   { id: "aanmeldingen", titel: "Aanmeldingen", uitleg: "Wie zich via het formulier op de site aanmeldde." },
+  { id: "accounts", titel: "Accounts", uitleg: "Alle deelnemers, met hun kinderen, lessen en strippenkaarten." },
   { id: "wachtwoord", titel: "Wachtwoord", uitleg: "Je eigen wachtwoord voor het beheer." },
 ] as const;
 type BlokId = (typeof BLOKKEN)[number]["id"];
@@ -377,6 +379,7 @@ const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
     lessen: <LesblokkenBeheer />,
     fotos: <FotosBeheer />,
     aanmeldingen: <Overzicht />,
+    accounts: <Accounts />,
     wachtwoord: <WachtwoordInstellen />,
   };
 

@@ -203,7 +203,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Aanmeldingen" }).click();
   await expect(page.getByRole("button", { name: "Aanmeldingen", expanded: true })).toBeVisible();
-  for (const blok of ["Rooster en deelnemers", "Mail", "Cursussen", "Kortingsacties", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
+  for (const blok of ["Rooster en deelnemers", "Mail", "Cursussen", "Kortingsacties", "Lessen op de site", "Foto's op de site", "Accounts", "Wachtwoord"]) {
     await page.getByRole("button", { name: blok, exact: true, expanded: false }).click();
   }
   await expect(page.getByRole("heading", { name: "Kalender" })).toBeVisible();
@@ -608,4 +608,36 @@ test("lesblokken en foto's uit het beheer staan op de site, ook na herladen", as
   }
   await page.getByRole("link", { name: "Boeken: Kids Studio" }).click();
   await expect(page).toHaveURL(/aanbod=kids-studio/);
+});
+
+test("Judith ziet alle accounts en deelnemers, zoekt iemand op en opent de gegevens", async ({ page }) => {
+  // Eerst koopt iemand zonder account een cursus.
+  await page.goto("./#/boeken?deel=cursus");
+  await page.getByRole("button", { name: "Boek de cursus" }).click();
+  await page.getByLabel("Voornaam").fill("Carla");
+  await page.getByLabel("E-mailadres").fill("carla@example.com");
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await page.getByRole("button", { name: "Betaling geslaagd" }).click();
+  await expect(page.getByRole("heading", { name: "Je cursus is geboekt" })).toBeVisible();
+
+  await alsJudith(page);
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
+  const blok = page.locator("#blok-accounts");
+  const lijst = blok.getByRole("list", { name: "Accounts" });
+  await expect(lijst.getByRole("button")).toHaveCount(2);
+  await blok.getByRole("button", { name: /^Zonder account/ }).click();
+  await expect(lijst.getByRole("button")).toHaveCount(1);
+  await expect(lijst).toContainText("6 komende lessen");
+  await blok.getByRole("button", { name: /^Iedereen/ }).click();
+  await blok.getByLabel("Zoeken").fill("fleur");
+  await expect(blok.getByText("1 persoon")).toBeVisible();
+  await lijst.getByRole("button", { name: /Sanne/ }).click();
+  await expect(blok.getByRole("region", { name: "Gegevens van Sanne Voorbeeld" })).toContainText("Fleur");
+  await pastOpElkScherm(page, "Beheer met een account open");
+  if (process.env.BEELDMAP) {
+    await blok.getByLabel("Zoeken").fill("");
+    await blok.screenshot({ path: `${process.env.BEELDMAP}/accounts-breed.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await blok.screenshot({ path: `${process.env.BEELDMAP}/accounts-tel.png` });
+  }
 });

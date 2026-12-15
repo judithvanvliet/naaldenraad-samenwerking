@@ -913,6 +913,8 @@ export function rpc(naam: string, args: Record<string, unknown>, uid: string | n
     case "beheer_mail_afzenders":
       alleenBeheer(uid);
       return [...new Set(proefMail().gesprekken.map((g) => g.email))].map((email) => afzender(email));
+    case "beheer_accounts":
+      return beheerAccounts(uid);
     case "beheer_klantkaart":
       return klantkaart(uid, args.p_email);
     case "wissel_lesblokken":
@@ -970,6 +972,35 @@ const VOORBEELDEN: Record<string, { naam: string; soort: "cursist" | "site" }> =
 function afzender(email: string) {
   const k = staat.klanten.find((x) => x.email === email);
   return { email, naam: VOORBEELDEN[email]?.naam ?? k?.voornaam ?? null, soort: VOORBEELDEN[email]?.soort ?? (k ? "cursist" : "site") };
+}
+
+/** Zoals migratie 20261215000200: iedereen met een account, en wie zonder account iets betaalde. */
+function beheerAccounts(uid: string | null) {
+  alleenBeheer(uid);
+  const nu = Date.now();
+  const lessen = (klant?: string, ouder?: string) =>
+    staat.boekingen.filter(
+      (b) =>
+        b.status === "geboekt" && ((!!klant && b.klant_id === klant) || (!!ouder && b.ouder_id === ouder)) &&
+        tijdVan(staat.lesmomenten.find((m) => m.id === b.lesmoment_id)!.begint_op) > nu,
+    ).length;
+  const met = staat.profielen.flatMap((p) => {
+    const g = staat.gebruikers.find((x) => x.id === p.id);
+    if (!g || g.beheerder) return [];
+    const kinderen = staat.kinderen.filter((c) => c.ouder_id === p.id);
+    const email = g.email || "sanne.voorbeeld";
+    return [{
+      email, naam: `${p.voornaam} ${p.achternaam}`, telefoon: p.telefoon, account: true, bevestigd: g.bevestigd,
+      sinds: kinderen[0]?.aangemaakt_op ?? new Date().toISOString(), kinderen: kinderen.map((c) => c.voornaam),
+      lessen: lessen(staat.klanten.find((k) => k.email === email)?.id, p.id),
+    }];
+  });
+  const zonder = staat.klanten.flatMap((k) => {
+    const betaald = staat.betalingen.find((b) => b.klant_id === k.id && b.status === "betaald");
+    if (!betaald || met.some((m) => m.email === k.email)) return [];
+    return [{ email: k.email, naam: k.voornaam, telefoon: null, account: false, bevestigd: true, sinds: betaald.verloopt_op, kinderen: [], lessen: lessen(k.id) }];
+  });
+  return [...met, ...zonder].sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
 }
 
 function klantkaart(uid: string | null, invoer: unknown) {

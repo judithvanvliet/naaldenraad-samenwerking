@@ -22,7 +22,7 @@ function past(r: Aanmelding, f: Filter): boolean {
   return f.soort === "alles" || r.interesses.length === 0;
 }
 
-const Keuze = ({ naam, aantal, aan, onKies }: { naam: string; aantal: number; aan: boolean; onKies: () => void }) => (
+export const Keuze = ({ naam, aantal, aan, onKies }: { naam: string; aantal: number; aan: boolean; onKies: () => void }) => (
   <button
     type="button"
     aria-pressed={aan}
