@@ -52,7 +52,7 @@ create temp table t (naam text primary key, id uuid) on commit drop;
 select pg_temp.verwacht(not exists (select 1 from jsonb_array_elements(public.boek_aanbod() -> 'kaarten') k
                                     where (k ->> 'id') like '%fc03' or (k ->> 'id') like '%fc13'),
   'actiekaarten staan niet in het aanbod als de actie uit is');
-select pg_temp.verwacht(public.boek_aanbod() -> 'acties' = '{"kaart_drie": null, "tweede_les": null, "strip_procent": null}'::jsonb,
+select pg_temp.verwacht(public.boek_aanbod() -> 'acties' = '{"eigen": [], "kaart_drie": null, "tweede_les": null, "strip_procent": null}'::jsonb,
   'het aanbod noemt geen lopende acties');
 select pg_temp.faalt($q$select pg_temp.kaart('00000000-0000-0000-0000-00000000fc03', 'Ans', 'ans@example.test')$q$,
   'kaart_onbekend', 'een actiekaart is niet te kopen als de actie uit is');
@@ -173,7 +173,7 @@ select pg_temp.verwacht(public.betaling_verwerk_mollie('tr_kortingtest7', 'betaa
 
 -- ============ Einddatum en uitzetten ============
 update public.kortingsacties set tot = (now() at time zone 'Europe/Amsterdam')::date - 1;
-select pg_temp.verwacht(public.boek_aanbod() -> 'acties' = '{"kaart_drie": null, "tweede_les": null, "strip_procent": null}'::jsonb,
+select pg_temp.verwacht(public.boek_aanbod() -> 'acties' = '{"eigen": [], "kaart_drie": null, "tweede_les": null, "strip_procent": null}'::jsonb,
   'na de laatste dag lopen de acties niet meer');
 update public.kortingsacties set tot = (now() at time zone 'Europe/Amsterdam')::date;
 select pg_temp.verwacht(public.boek_aanbod() -> 'acties' -> 'kaart_drie' is not null, 'op de laatste dag loopt de actie nog');

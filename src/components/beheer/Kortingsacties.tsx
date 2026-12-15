@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { datum, euro } from "@/lib/boeken";
+import EigenActies from "@/components/beheer/EigenActies";
 
 // Openingsacties (migratie 20261210000100). Judith zet elke actie aan of uit, met een laatste dag als ze dat wil.
 // De bedragen en het percentage komen uit haar antwoord op het blad Vragen (v-korting) en zijn hier aan te passen.
@@ -162,6 +163,7 @@ const Kortingsacties = () => {
             ` Een code geeft nu ${euro(acties.find((a) => a.id === "tweede_les")!.korting_cent!)} korting.`}
         </p>
       )}
+      <EigenActies />
     </div>
   );
 };

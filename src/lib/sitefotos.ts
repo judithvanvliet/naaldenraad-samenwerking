@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
+import { PROEF } from "@/lib/lesblokken";
 
 // Fotostrook onder de lesblokken. Net als de lesblokken een kale fetch (supabase-js blijft in /beheer).
 // RLS laat anon alleen zichtbare foto's zien.
@@ -26,7 +27,7 @@ function testfotos(): Sitefoto[] | null {
 let verzoek: Promise<Sitefoto[]> | null = null;
 
 function haalSitefotos(): Promise<Sitefoto[]> {
-  if (!verzoek) {
+  if (!verzoek || PROEF) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 8000);
     const url = `${SUPABASE_URL}/rest/v1/sitefotos?select=id,foto_pad,foto_alt&zichtbaar=eq.true&order=volgorde.asc`;

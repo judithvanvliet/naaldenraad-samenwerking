@@ -1,6 +1,6 @@
 // Proefversie: vervangt de Supabase-client (zie vite.config.ts, mode "proef").
 // Alleen het deel dat de site gebruikt: inloggen, registreren, een paar tabellen en de databasefuncties.
-import { PROEF_BEHEERDER, ProefFout, bevestig, bewaar, db, lees, maakGebruiker, rpc, verwijder, voegToe, wijzig, type Gebruiker } from "./db";
+import { PROEF_BEHEERDER, ProefFout, bevestig, bewaar, db, lees, maakGebruiker, proefFotoBewaren, proefFotoWissen, rpc, verwijder, voegToe, wijzig, type Gebruiker } from "./db";
 
 type Rij = Record<string, unknown>;
 type Fout = { code: string; message: string; details?: string; status?: number };
@@ -116,7 +116,7 @@ class Vraag implements PromiseLike<Antwoord<unknown>> {
       rijen = rijen.map((r) => ({ ...r }));
       if (this.volgorde) {
         const { kolom, op } = this.volgorde;
-        rijen.sort((a, b) => String(a[kolom]).localeCompare(String(b[kolom])) * (op ? 1 : -1));
+        rijen.sort((a, b) => String(a[kolom]).localeCompare(String(b[kolom]), undefined, { numeric: typeof a[kolom] === "number" }) * (op ? 1 : -1));
       }
       if (this.soort !== "select" && !this.terug) return { data: null, error: null };
       if (this.enkel === "maybe") return { data: rijen[0] ?? null, error: null };
@@ -150,8 +150,11 @@ export const supabase = {
   },
   storage: {
     from: () => ({
-      upload: async () => ({ data: null, error: { message: "Foto's uploaden kan niet in de proefversie." } }),
-      remove: async () => ({ data: null, error: { message: "Kan niet in de proefversie." } }),
+      upload: async (pad: string, blob: Blob, _opties?: unknown) =>
+        (await proefFotoBewaren(uid(), pad, blob))
+          ? { data: { path: pad }, error: null }
+          : { data: null, error: { message: "De foto past niet meer in deze browser." } },
+      remove: async (paden: string[]) => ({ data: proefFotoWissen(uid(), paden).map((name) => ({ name })), error: null }),
       getPublicUrl: () => ({ data: { publicUrl: "" } }),
     }),
   },

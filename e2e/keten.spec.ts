@@ -74,6 +74,12 @@ test("account zonder boeking ziet een leeg overzicht", async ({ page }) => {
 
 test("ingelogd een les boeken, betalen via Mollie en terugzien in het account met factuur", async ({ page }) => {
   await logIn(page, "/boeken");
+  // De kalender begint bij de eerste les; blader naar een les die je los kunt boeken.
+  const kalender = page.getByTestId("agenda-kalender");
+  const les = kalender.locator("[data-les]").filter({ hasText: "Werken aan je eigen project" });
+  await expect(kalender).toBeVisible();
+  for (let i = 0; i < 6 && (await les.count()) === 0; i++) await kalender.getByRole("button", { name: "Volgende maand" }).click();
+  await les.first().click();
   await page.getByRole("button", { name: "Losse les" }).first().click();
   // Naam en adres komen uit het account; het adres is niet te wijzigen.
   await expect(page.getByLabel("Voornaam")).toHaveValue("Fenna");

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import Agenda from "@/components/boeken/Agenda";
 import Kader, { Melding, Veld } from "@/components/account/Kader";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -7,8 +8,8 @@ import {
 } from "@/lib/account";
 import { haalDoel } from "@/lib/doel";
 import {
-  BoekFout, dagEnTijd, haalEnKoppelAccount, haalFacturen, haalKinderaanmeldingen, onthoudCode, zegKinderaanmeldingAf,
-  type AccountOverzicht, type Factuur, type Kinderaanmelding,
+  BoekFout, agendaItems, dagEnTijd, haalAanbod, haalEnKoppelAccount, haalFacturen, haalKinderaanmeldingen, onthoudCode, zegKinderaanmeldingAf,
+  type Aanbod, type AccountOverzicht, type Factuur, type Kinderaanmelding,
 } from "@/lib/boeken";
 import { FacturenBlok, MijnLessenBlok } from "@/components/account/LessenEnFacturen";
 
@@ -165,6 +166,63 @@ const Aanmeldingen = ({ token, lijst, onWijzig }: { token: string; lijst: Kinder
 };
 
 // ---------------------------------------------------------------------------------------------
+/** Dezelfde agenda als op de boekpagina, ingeklapt. Boeken gaat op de boekpagina, die meteen op de gekozen les opent. */
+const AgendaBlok = ({ geboekt }: { geboekt: string[] }) => {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [aanbod, setAanbod] = useState<Aanbod | null>(null);
+  const [fout, setFout] = useState("");
+  const wissel = async () => {
+    setOpen(!open);
+    if (open || aanbod) return;
+    setFout("");
+    try {
+      setAanbod(await haalAanbod());
+    } catch (err) {
+      setFout(err instanceof BoekFout ? err.message : "De agenda laadt niet.");
+    }
+  };
+  const naarCursus = (id: string) => navigate(`/boeken?deel=cursus&cursus=${id}`);
+  return (
+    <section className={`${kaart} flex flex-col gap-4`} aria-labelledby="kop-agenda">
+      <h2 id="kop-agenda" className="kop-h2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="account-agenda"
+          onClick={wissel}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left text-magenta"
+          style={{ font: "inherit" }}
+        >
+          Agenda
+          <span aria-hidden="true" className={`text-2xl text-aubergine transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+        </button>
+      </h2>
+      {!open && <p className="m-0 text-gedempt">Klap open om alle lessen en cursussen te zien.</p>}
+      <div id="account-agenda" hidden={!open}>
+        {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
+        {open && !aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
+        {open && aanbod && (
+          <Agenda
+            items={agendaItems(aanbod)}
+            onCursus={(item) => naarCursus(item.cursus.id)}
+            actie={(item) =>
+              item.soort === "cursus" ? (
+                <button type="button" onClick={() => naarCursus(item.cursus.id)} className={knopSecundair}>Bekijk de cursus</button>
+              ) : geboekt.includes(item.id) ? (
+                <span className="font-semibold text-magenta">Je staat erbij</span>
+              ) : item.vrij === 0 ? null : (
+                <Link to={`/boeken?les=${item.id}`} className={knopSecundair}>Naar deze les</Link>
+              )
+            }
+          />
+        )}
+      </div>
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
 const Account = () => {
   const sessie = useSessie();
   const navigate = useNavigate();
@@ -235,6 +293,7 @@ const Account = () => {
       ) : (
         <>
           <p className="m-0 text-lg">Hallo {profiel.voornaam}.</p>
+          <AgendaBlok geboekt={(overzicht && "boekingen" in overzicht ? overzicht.boekingen : []).filter((b) => b.status === "geboekt").map((b) => b.lesmoment_id)} />
           {/* Op een groot scherm twee kolommen: lessen en betalingen links, kinderen en gegevens rechts. */}
           <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">

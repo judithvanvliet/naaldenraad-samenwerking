@@ -7,12 +7,21 @@ test.skip(!process.env.E2E_BASIS?.includes("/proef"), "alleen tegen de proefbuil
 
 /** Telefoon, tablet, laptop en breed scherm: niets mag buiten beeld vallen (geen zijwaarts scrollen). */
 /**
- * De agenda is een lijst van data; op een breed scherm staan de lessen van één datum ernaast.
- * Open de n-de datum waarop deze les staat en geef de les terug.
+ * Op een breed scherm is de agenda een kalender. Blader naar de maand waarin deze les staat, klik op de n-de
+ * en geef de les terug zoals die onder de kalender staat.
  */
 const lesOp = async (page: Page, naam: string, n = 0) => {
-  await page.getByRole("list", { name: "Data" }).getByRole("button", { name: naam }).nth(n).click();
+  const kalender = page.getByTestId("agenda-kalender");
+  const lessen = kalender.locator("[data-les]").filter({ hasText: naam });
+  await expect(kalender).toBeVisible();
+  for (let i = 0; i < 6 && (await lessen.count()) === 0; i++) await kalender.getByRole("button", { name: "Volgende maand" }).click();
+  await lessen.nth(n).click();
   return page.getByRole("list", { name: /^Lessen op / }).getByRole("listitem").filter({ hasText: naam }).first();
+};
+const alsJudith = async (page: Page) => {
+  await page.goto("./#/beheer");
+  await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
+  await expect(page.getByRole("heading", { name: "Rooster en deelnemers" })).toBeVisible();
 };
 
 const SCHERMEN = [
@@ -136,7 +145,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
 
   // Strippenkaart kopen en daarmee de volgende les boeken.
   await page.goto("./#/boeken");
-  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
+  await page.getByRole("tab", { name: "Strippenkaart kopen" }).click();
   await page.getByRole("listitem").filter({ hasText: "Strippenkaart 5 lessen" }).first().getByRole("button", { name: "Kopen" }).click();
   await page.getByRole("button", { name: "Naar betalen" }).click();
   await page.getByRole("button", { name: "Betaling geslaagd" }).click();
@@ -164,7 +173,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await pastOpElkScherm(page, "Betaalbewijs");
   await page.goto("./#/boeken");
   await pastOpElkScherm(page, "Agenda");
-  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
+  await page.getByRole("tab", { name: "Strippenkaart kopen" }).click();
   await pastOpElkScherm(page, "Kopen");
   await page.goto("./#/account");
   await page.getByRole("button", { name: "Uitloggen" }).click();
@@ -194,7 +203,7 @@ test("account boekt een les, betaalt, ziet les en betaalbewijs; koopt een stripp
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Beheer" }).getByRole("button", { name: "Aanmeldingen" }).click();
   await expect(page.getByRole("button", { name: "Aanmeldingen", expanded: true })).toBeVisible();
-  for (const blok of ["Rooster en deelnemers", "Mail", "Openingsacties", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
+  for (const blok of ["Rooster en deelnemers", "Mail", "Cursussen", "Kortingsacties", "Lessen op de site", "Foto's op de site", "Wachtwoord"]) {
     await page.getByRole("button", { name: blok, exact: true, expanded: false }).click();
   }
   await expect(page.getByRole("heading", { name: "Kalender" })).toBeVisible();
@@ -272,9 +281,9 @@ test("zonder account: cursus boeken, een les verzetten en afzeggen, en een mislu
   await expect(await lesOp(page, "Kids Studio")).toContainText("Nog 6 plekken");
 
   // De cursus als geheel: zes lessen in Mijn lessen, niet zelf af te zeggen.
-  // Lessen boeken en kopen staan in twee delen; de agenda is het eerste deel.
-  await expect(page.getByRole("tab", { name: "Lessen boeken" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Strippenkaart of cursus kopen" }).click();
+  // Een les boeken, een strippenkaart en een cursus kopen zijn drie delen; de agenda is het eerste.
+  await expect(page.getByRole("tab", { name: "Les boeken" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Cursus kopen" }).click();
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeHidden();
   await page.getByRole("button", { name: "Boek de cursus" }).click();
   await betaal("Betaling geslaagd");
@@ -382,7 +391,7 @@ test("openingsacties: kaart van drie, korting op een strippenkaart en een code v
   // Judith zet de kaart van drie uit: hij verdwijnt van de boekpagina.
   await page.goto("./#/beheer");
   await page.getByRole("button", { name: "Proefversie: log in als Judith" }).click();
-  await page.getByRole("button", { name: "Openingsacties", exact: true }).click();
+  await page.getByRole("button", { name: "Kortingsacties", exact: true }).click();
   const actie = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Strippenkaart van drie lessen" }) });
   await actie.getByLabel("Actie aan").uncheck();
   await actie.getByRole("button", { name: "Opslaan" }).click();
@@ -394,4 +403,209 @@ test("openingsacties: kaart van drie, korting op een strippenkaart en een code v
   await expect(page.getByRole("region", { name: "Strippenkaarten" })).not.toContainText("Openingsactie. Op je eerste strippenkaart krijg je 15% korting. De kaart van drie");
 
   expect(extern, "geen verzoeken buiten de proefsite").toEqual([]);
+});
+
+test("agenda: maand en week, filter op aanbod, een cursusles gaat naar de cursus; op de telefoon een lijst per dag", async ({ page }) => {
+  await page.goto("./#/boeken");
+  const kalender = page.getByTestId("agenda-kalender");
+  const filter = page.getByRole("group", { name: "Wat wil je zien?" });
+  for (let i = 0; i < 6 && (await page.getByTestId("agenda-titel").textContent()) !== "januari 2027"; i++) {
+    await kalender.getByRole("button", { name: "Volgende maand" }).click();
+  }
+  await expect(kalender.locator("[data-les]").filter({ hasText: "Kleding herstellen" })).toHaveCount(2);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await pastOpElkScherm(page, "Agenda per maand");
+  // Op de telefoonbreedte wordt het een lijst; terug op breed begint de kalender weer bij de eerste les.
+  await lesOp(page, "Werken aan je eigen project");
+
+  await kalender.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(page.getByTestId("agenda-titel")).toHaveText("11 januari tot en met 17 januari");
+  await expect(kalender.locator("[data-les]")).toHaveCount(3);
+  await pastOpElkScherm(page, "Agenda per week");
+
+  // Alleen de Kids Studio, en dat filter werkt door bij de strippenkaarten.
+  await filter.getByRole("button", { name: "Kids Studio" }).click();
+  await expect(page).toHaveURL(/aanbod=kids-studio/);
+  await expect(kalender.locator("[data-les]").filter({ hasText: "eigen project" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Strippenkaart kopen" }).click();
+  await expect(page.getByRole("region", { name: "Strippenkaarten" }).getByRole("listitem").filter({ hasText: /^Strippenkaart/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Toon alle kaarten" }).click();
+  await expect(page.getByRole("region", { name: "Strippenkaarten" }).getByRole("listitem").filter({ hasText: /^Strippenkaart 5/ })).toHaveCount(1);
+
+  // Een cursusles in de kalender brengt je bij de cursus zelf.
+  await page.goto("./#/boeken?aanbod=cursussen");
+  await kalender.locator("[data-les]").first().click();
+  await expect(page.getByRole("tab", { name: "Cursus kopen" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#cursus-proef-cursus-kleding")).toBeFocused();
+
+  // Telefoon: dagen onder elkaar, met een kop per maand.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./#/boeken?aanbod=eigen-project");
+  await expect(kalender).toHaveCount(0);
+  const januari = page.getByRole("list", { name: "Dagen in januari 2027" });
+  await januari.getByRole("button", { name: /donderdag 21 januari/ }).click();
+  await expect(page.getByRole("list", { name: "Lessen op donderdag 21 januari" }).getByRole("button", { name: "Losse les" })).toBeVisible();
+});
+
+test("menu op de telefoon, de cursuspagina en de agenda in het account", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./#/boeken");
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await menu.getByRole("button", { name: "Cursussen en lessen" }).click();
+  await menu.getByRole("link", { name: "Kids Studio" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Cursussen en lessen", level: 1 })).toBeVisible();
+  await expect(page.getByText("Hier lees je wat elke cursus en les inhoudt.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kids Studio" })).toBeInViewport();
+  await page.locator("#kids-studio").getByRole("link", { name: "Bekijk de lessen in de agenda" }).first().click();
+  await expect(page.getByRole("button", { name: "Kids Studio", pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.goto("./#/cursussen");
+  await pastOpElkScherm(page, "Cursussen");
+
+  await page.goto("./#/registreren");
+  await page.getByLabel("Voornaam").fill("Dirk");
+  await page.getByLabel("Achternaam").fill("Proef");
+  await page.getByLabel("E-mailadres").fill("dirk@example.com");
+  await page.getByLabel("Telefoonnummer").fill("06 1234 5678");
+  await page.getByLabel("Wachtwoord", { exact: true }).fill("een lange zin als wachtwoord");
+  await page.getByLabel("Herhaal wachtwoord").fill("een lange zin als wachtwoord");
+  await page.getByLabel(/privacyverklaring/).check();
+  await page.getByRole("button", { name: "Account aanmaken" }).click();
+  await page.getByRole("button", { name: /doe alsof je op de link/ }).click();
+  await page.waitForURL(/#\/account$/);
+  await page.getByRole("button", { name: "Agenda", exact: true }).click();
+  await pastOpElkScherm(page, "Account met de agenda open");
+  const les = await lesOp(page, "Werken aan je eigen project", 1);
+  await les.getByRole("link", { name: "Naar deze les" }).click();
+  await expect(page).toHaveURL(/les=proef-les-eigen-2027-01-21/);
+  await expect(page.locator("#agenda-proef-les-eigen-2027-01-21")).toBeFocused();
+});
+
+test("Judith past een cursus en een beschrijving aan en start een eigen actie; de klant ziet en betaalt dat", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await alsJudith(page);
+  await page.getByRole("button", { name: "Cursussen", exact: true }).click();
+  const cursus = page.getByRole("form", { name: /^Cursus Kleding/ });
+  await cursus.getByLabel("Prijs in euro").fill("199,50");
+  await cursus.getByLabel("Plekken").fill("5");
+  await cursus.getByRole("button", { name: "Opslaan" }).click();
+  await expect(page.getByText("Kleding herstellen en (ver)maken is opgeslagen.")).toBeVisible();
+  await page.getByRole("button", { name: "Kids Studio", exact: true }).click();
+  const tekst = page.getByRole("form", { name: "Beschrijving Kids Studio" });
+  await tekst.getByLabel("Beschrijving").fill("Eerste alinea van Judith.\n\nTweede alinea.");
+  await tekst.getByRole("button", { name: "Opslaan" }).click();
+  await expect(page.getByText("De beschrijving van Kids Studio is opgeslagen.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Kortingsacties", exact: true }).click();
+  await page.getByRole("button", { name: "Nieuwe actie" }).click();
+  const actie = page.getByRole("form", { name: "Nieuwe actie" });
+  await actie.getByRole("button", { name: "Actie starten" }).click();
+  await expect(page.getByText("Geef de actie een naam.")).toBeVisible();
+  await actie.getByLabel("Naam van de actie").fill("Nieuwjaarsactie");
+  await actie.getByLabel("Geldt voor").selectOption({ label: "Cursussen" });
+  await actie.getByLabel("Korting").fill("10");
+  await actie.getByLabel("Laatste dag").fill("2027-12-31");
+  await actie.getByRole("button", { name: "Actie starten" }).click();
+  await expect(page.getByText("Nieuwjaarsactie loopt nu tot en met 31 december 2027.")).toBeVisible();
+  await pastOpElkScherm(page, "Beheer met cursussen en acties open");
+
+  await page.goto("./#/cursussen?naar=kids-studio");
+  await expect(page.locator("#kids-studio").getByText("Tweede alinea.")).toBeVisible();
+  await page.goto("./#/boeken?deel=cursus");
+  const blok = page.locator("#cursus-proef-cursus-kleding");
+  await expect(page.getByText(/Nieuwjaarsactie\. Je krijgt 10% korting op een cursus/)).toBeVisible();
+  await expect(blok).toContainText("€ 199,50");
+  await expect(blok).toContainText("Met Nieuwjaarsactie € 179,55");
+  await expect(blok).toContainText("Nog 5 plekken");
+  await expect(blok).not.toContainText("biasband");
+  await blok.getByRole("button", { name: "Boek de cursus" }).click();
+  await page.getByLabel("Voornaam").fill("Evi");
+  await page.getByLabel("E-mailadres").fill("evi@example.com");
+  await page.getByRole("button", { name: "Naar betalen" }).click();
+  await expect(page.getByRole("heading", { name: "€ 179,55" })).toBeVisible();
+  await expect(page.getByText(/Nieuwjaarsactie, korting 19,95 euro/)).toBeVisible();
+
+  // Een gebruikte actie blijft bewaard en kan wel uit.
+  await page.goto("./#/beheer");
+  await page.getByRole("button", { name: "Nieuwjaarsactie verwijderen" }).click();
+  await expect(page.getByText(/Deze actie is al gebruikt bij een betaling/)).toBeVisible();
+  await page.getByRole("button", { name: "Nieuwjaarsactie uitzetten" }).click();
+  await expect(page.getByText("Nieuwjaarsactie staat nu uit.")).toBeVisible();
+  await page.goto("./#/boeken?deel=cursus");
+  await expect(blok).toBeVisible();
+  await expect(page.getByText("Nieuwjaarsactie")).toHaveCount(0);
+});
+
+test("Judith verplaatst een les en mailt de deelnemers, en opent het account vanuit een mail", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await alsJudith(page);
+  const rij = page.locator("#les-proef-les-1115");
+  await rij.getByRole("button", { expanded: false }).click();
+  const verplaats = async (tijd: string) => {
+    await rij.getByLabel("Nieuwe datum").fill("2026-12-30");
+    await rij.getByLabel("Nieuwe tijd").fill(tijd);
+    await rij.getByRole("button", { name: "Les verplaatsen" }).click();
+  };
+  await verplaats("11:15");
+  const vraag = page.getByRole("region", { name: "Wil je de deelnemer mailen?" });
+  await expect(vraag.getByLabel("Je bericht")).toHaveValue(/verplaatst naar woensdag 30 december om 11:15/);
+  await pastOpElkScherm(page, "Beheer met de vraag om te mailen");
+  await vraag.getByRole("button", { name: "Niet mailen" }).click();
+  await expect(page.getByText("Er is geen mail verstuurd.")).toBeVisible();
+  await verplaats("13:00");
+  await vraag.getByLabel("Je bericht").fill("We beginnen later.");
+  await vraag.getByRole("button", { name: "Mail versturen" }).click();
+  await expect(page.getByText(/In de proefversie gaat er geen mail weg/)).toBeVisible();
+  await expect(vraag).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Mail", exact: true }).click();
+  await page.getByRole("button", { name: "Nieuwe mail ophalen" }).click();
+  const gesprekken = page.getByRole("list", { name: "Gesprekken" });
+  await expect(gesprekken.getByRole("button")).toHaveCount(2);
+  await page.getByRole("button", { name: /^Via de site/ }).click();
+  await expect(gesprekken.getByRole("button")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Cursisten/ }).click();
+  await gesprekken.getByRole("button", { name: /Sanne Voorbeeld/ }).click();
+  await page.getByRole("button", { name: "Bekijk account" }).click();
+  const klant = page.getByRole("region", { name: "Gegevens van Sanne Voorbeeld" });
+  await expect(klant).toContainText("Fleur");
+  await expect(klant).toContainText("Proefworkshop kinderen, woensdag 30 december om 13:00");
+  await pastOpElkScherm(page, "Mail met het account open");
+});
+
+test("lesblokken en foto's uit het beheer staan op de site, ook na herladen", async ({ page }) => {
+  await alsJudith(page);
+  await page.getByRole("button", { name: "Lessen op de site", exact: true }).click();
+  const blok = page.locator("#blok-lessen");
+  await blok.getByRole("button", { name: /nieuw blok|blok toevoegen/i }).click();
+  await blok.getByLabel("Titel").fill("Gordijnen maken");
+  await blok.getByLabel("Tekst", { exact: true }).fill("Een ochtend gordijnen maken.");
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1200;
+    c.height = 800;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#A31866";
+    x.fillRect(0, 0, 1200, 800);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await blok.locator("input[type=file]").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await blok.getByLabel("Wat staat er op de foto?").fill("Roze stof");
+  await blok.getByLabel(/Er staan geen herkenbare personen/).check();
+  await blok.getByRole("button", { name: "Opslaan" }).click();
+  await expect(blok.getByText('Blok "Gordijnen maken" is opgeslagen.')).toBeVisible();
+  await page.getByRole("link", { name: "Lesblokken op de site" }).click();
+  for (const keer of ["direct", "na herladen"]) {
+    await expect(page.getByRole("heading", { name: "Gordijnen maken" }), keer).toBeVisible();
+    const foto = page.getByAltText("Roze stof");
+    await foto.scrollIntoViewIfNeeded();
+    await expect.poll(() => foto.evaluate((i: HTMLImageElement) => i.naturalWidth), keer).toBe(900);
+    await page.reload();
+  }
+  await page.getByRole("link", { name: "Boeken: Kids Studio" }).click();
+  await expect(page).toHaveURL(/aanbod=kids-studio/);
 });

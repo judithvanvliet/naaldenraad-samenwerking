@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNoindex } from "@/lib/noindex";
 import LesblokkenBeheer from "@/components/beheer/LesblokkenBeheer";
 import FotosBeheer from "@/components/beheer/FotosBeheer";
+import CursussenBeheer from "@/components/beheer/CursussenBeheer";
 import Rooster from "@/components/beheer/Rooster";
 import Kortingsacties from "@/components/beheer/Kortingsacties";
 import Mail from "@/components/beheer/Mail";
@@ -244,8 +245,9 @@ const Overzicht = () => {
 
 const BLOKKEN = [
   { id: "rooster", titel: "Rooster en deelnemers", uitleg: "Kalender per maand, wie er komt en een les toevoegen of verplaatsen." },
-  { id: "mail", titel: "Mail", uitleg: "Mail van cursisten en ouders lezen en beantwoorden." },
-  { id: "acties", titel: "Openingsacties", uitleg: "Kortingen bij de opening aan- en uitzetten." },
+  { id: "cursussen", titel: "Cursussen", uitleg: "Naam, prijs, plekken en de beschrijvingen op de site aanpassen." },
+  { id: "mail", titel: "Mail", uitleg: "Mail van cursisten en vragen via de site lezen en beantwoorden." },
+  { id: "acties", titel: "Kortingsacties", uitleg: "Openingsacties aan- en uitzetten en zelf een nieuwe actie maken." },
   { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
   { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },
   { id: "aanmeldingen", titel: "Aanmeldingen", uitleg: "Wie zich via het formulier op de site aanmeldde." },
@@ -369,6 +371,7 @@ const Dashboard = ({ onUitloggen }: { onUitloggen: () => void }) => {
 
   const inhoud: Record<BlokId, ReactNode> = {
     rooster: <Rooster />,
+    cursussen: <CursussenBeheer />,
     mail: <Mail onVeranderd={ververs} />,
     acties: <Kortingsacties />,
     lessen: <LesblokkenBeheer />,

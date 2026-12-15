@@ -14,6 +14,19 @@ function kolommen(aantal: number): 2 | 3 {
   return aantal <= 2 || aantal === 4 ? 2 : 3;
 }
 
+/** In de proefversie staan de routes achter een #. */
+const BASIS = import.meta.env.VITE_PROEF === "true" ? "#" : "";
+
+/** Een lesblok verwijst naar het bijpassende deel van de boekpagina, herkend aan de titel die Judith invult. */
+export const boekDoel = (titel: string): string | null =>
+  /kids|kinder/i.test(titel)
+    ? "/boeken?aanbod=kids-studio"
+    : /eigen project/i.test(titel)
+      ? "/boeken?aanbod=eigen-project"
+      : /cursus/i.test(titel)
+        ? "/boeken?deel=cursus"
+        : null;
+
 const Kaart = ({ les, breedte }: { les: Lesblok; breedte: string }) => (
   <li className={cn("flex flex-col overflow-hidden rounded-2xl border border-roze bg-white", breedte)}>
     {les.foto_pad && (
@@ -29,6 +42,11 @@ const Kaart = ({ les, breedte }: { les: Lesblok; breedte: string }) => (
     <div className="flex flex-col gap-2 p-6">
       <h3 className="m-0 break-words text-[1.1875rem] font-bold text-aubergine">{les.titel}</h3>
       <p className="m-0 whitespace-pre-line break-words text-gedempt">{les.tekst}</p>
+      {BOEKEN_ZICHTBAAR && boekDoel(les.titel) && (
+        <a href={`${BASIS}${boekDoel(les.titel)}`} aria-label={`Boeken: ${les.titel}`} className="mt-1 inline-flex min-h-[44px] items-center self-start font-semibold text-aubergine underline">
+          Bekijk en boek
+        </a>
+      )}
     </div>
   </li>
 );
@@ -78,9 +96,9 @@ const Lessen = () => {
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap justify-center gap-3">
-              <a href="/boeken" className="knop-primair no-underline">Naar de agenda</a>
+              <a href={`${BASIS}/boeken`} className="knop-primair no-underline">Naar de agenda</a>
               <a
-                href="/account"
+                href={`${BASIS}/account`}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-aubergine px-5 font-semibold text-aubergine no-underline hover:bg-aubergine hover:text-white"
               >
                 Mijn account

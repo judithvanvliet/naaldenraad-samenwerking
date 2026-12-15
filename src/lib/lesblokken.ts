@@ -18,7 +18,11 @@ export const MAX_TITEL = 40;
 export const MAX_TEKST = 400;
 export const MAX_ALT = 150;
 
+/** In de proefversie staan foto's in de browser, en ziet Judith een wijziging uit het beheer meteen op de pagina. */
+export const PROEF = import.meta.env.VITE_PROEF === "true";
+
 export function fotoUrl(pad: string): string {
+  if (PROEF) return (window as unknown as { proefFoto?: (pad: string) => string }).proefFoto?.(pad) ?? "";
   return `${SUPABASE_URL}/storage/v1/object/public/${FOTO_BUCKET}/${encodeURIComponent(pad)}`;
 }
 
@@ -42,7 +46,7 @@ function testblokken(): Lesblok[] | null {
 let verzoek: Promise<Lesblok[]> | null = null;
 
 function haalLesblokken(): Promise<Lesblok[]> {
-  if (!verzoek) {
+  if (!verzoek || PROEF) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 8000);
     const url = `${SUPABASE_URL}/rest/v1/lesblokken?select=id,titel,tekst,foto_pad,foto_alt&zichtbaar=eq.true&order=volgorde.asc`;

@@ -8,9 +8,10 @@ const Balk = () => (
     <span>
       <strong>Proefversie.</strong> Wat je hier invult, blijft in deze browser en gaat nergens heen. Er komt geen mail.
     </span>
-    <span className="flex gap-4">
+    <span className="flex flex-wrap justify-center gap-x-4">
       <Link to="/boeken" className="font-semibold text-white underline">Agenda</Link>
       <Link to="/beheer" className="font-semibold text-white underline">Beheer</Link>
+      <Link to="/site-lessen" className="font-semibold text-white underline">Lesblokken op de site</Link>
       <button
         type="button"
         onClick={() => {

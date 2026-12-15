@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { supabase } from "@/integrations/supabase/client";
 import { dag, datumDelen, maandJaar, tijd } from "@/lib/boeken";
 import { cn } from "@/lib/utils";
+import LesMail, { type LesMailVraag } from "@/components/beheer/LesMail";
 import Kalender, { type KalenderLes } from "@/components/beheer/Kalender";
 
 // Keuze Judith (blad Vragen, v-starttijd): een les begint op een heel uur, een half uur of een kwartier.
@@ -53,6 +54,8 @@ const Rooster = () => {
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
   const [bezig, setBezig] = useState(false);
+  /** Net een les met deelnemers verplaatst: vraag of ze een mail krijgen. */
+  const [lesMail, setLesMail] = useState<LesMailVraag | null>(null);
   const [nieuw, setNieuw] = useState({ soort: "", datum: "", tijd: "19:30", plekken: "" });
 
   // Telt op bij elke keer laden, zodat de kalender dan ook ververst.
@@ -79,11 +82,13 @@ const Rooster = () => {
     setBezig(true);
     setFout("");
     setMelding("");
+    setLesMail(null);
     const { error } = await actie();
     if (error) setFout(error.details ? error.message : "Dat lukte niet. Probeer het later opnieuw.");
     else setMelding(gelukt);
     await laad();
     setBezig(false);
+    return !error;
   };
 
   const nietGekomen = (d: Deelnemer) =>
@@ -92,18 +97,29 @@ const Rooster = () => {
   // Punt 10 (overleg 1 december): Judith zegt een les niet af maar plant hem opnieuw in, bij twee of minder aanmeldingen.
   // De deelnemers verhuizen mee. Er wordt niets terugbetaald.
   const [verplaats, setVerplaats] = useState({ datum: "", tijd: "" });
-  const lesVerplaatsen = (m: Moment) => {
+  const lesVerplaatsen = async (m: Moment) => {
     if (!verplaats.datum || !verplaats.tijd) return setFout("Kies een nieuwe datum en tijd.");
     if (!opKwartier(verplaats.tijd)) return setFout(KWARTIER_FOUT);
     const begint = new Date(`${verplaats.datum}T${verplaats.tijd}`);
     if (Number.isNaN(begint.getTime())) return setFout("Deze datum of tijd klopt niet.");
-    const n = m.deelnemers.filter((d) => d.status === "geboekt").length;
-    if (!window.confirm(`${m.les} verplaatsen naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}? ${n === 0 ? "Er zijn geen boekingen." : `${n} ${n === 1 ? "deelnemer verhuist" : "deelnemers verhuizen"} mee. Bel ze even.`}`)) return;
+    const geboekt = m.deelnemers.filter((d) => d.status === "geboekt");
+    const n = geboekt.length;
+    if (!window.confirm(`${m.les} verplaatsen naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}? ${n === 0 ? "Er zijn geen boekingen." : `${n} ${n === 1 ? "deelnemer verhuist" : "deelnemers verhuizen"} mee. Daarna kun je ze mailen.`}`)) return;
     setVerplaats({ datum: "", tijd: "" });
-    return doe(
+    const nieuweTijd = `${dag(begint.toISOString())} om ${tijd(begint.toISOString())}`;
+    const gelukt = await doe(
       () => supabase.rpc("beheer_les_verplaatsen", { p_lesmoment: m.id, p_nieuw_begint_op: begint.toISOString() }),
-      `${m.les} is verplaatst naar ${dag(begint.toISOString())} om ${tijd(begint.toISOString())}.`,
+      `${m.les} is verplaatst naar ${nieuweTijd}.`,
     );
+    if (gelukt && n > 0) {
+      setLesMail({
+        id: m.id,
+        les: m.les,
+        oud: `${dag(m.begint_op)} om ${tijd(m.begint_op)}`,
+        nieuw: nieuweTijd,
+        adressen: [...new Set(geboekt.map((d) => d.email))],
+      });
+    }
   };
 
   const voegToe = (e: FormEvent) => {
@@ -151,6 +167,16 @@ const Rooster = () => {
 
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
+      {lesMail && (
+        <LesMail
+          key={`${lesMail.id}-${lesMail.nieuw}`}
+          vraag={lesMail}
+          onKlaar={(tekst) => {
+            setLesMail(null);
+            setMelding(tekst);
+          }}
+        />
+      )}
       {momenten === null && !fout && <p className="m-0 text-gedempt">Laden…</p>}
 
       <Kalender momenten={momenten} versie={versie} onKiesDag={dagGekozen} onKiesLes={lesGekozen} />

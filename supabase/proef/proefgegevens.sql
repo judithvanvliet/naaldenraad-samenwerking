@@ -83,7 +83,7 @@ insert into public.lessoorten (naam, doelgroep, strip_geldig, prijs_cent, duur_m
   ('Kleding herstellen en (ver)maken', 'volwassenen', false, 3500, 120, 8)
 on conflict (naam) do nothing;
 insert into public.cursussen (naam, prijs_cent, toelichting) values
-  ('Kleding herstellen en (ver)maken', 18500, 'Inclusief basismateriaal voor reparatie, exclusief stof en biasband voor je kledingstuk.')
+  ('Kleding herstellen en (ver)maken', 18500, 'Inclusief basismateriaal voor reparatie, exclusief stof voor je kledingstuk.')
 on conflict (naam) do update set prijs_cent = excluded.prijs_cent, toelichting = excluded.toelichting;
 insert into public.lesmomenten (lessoort_id, begint_op, max_deelnemers, cursus_id)
 select s.id, (d.dag + time '10:00') at time zone 'Europe/Amsterdam', s.max_deelnemers, c.id

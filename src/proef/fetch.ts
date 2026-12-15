@@ -1,6 +1,6 @@
 // Proefversie: vangt de losse fetch-aanroepen van de site op (boeken.ts, lesblokken, sitefotos,
 // Edge Functions en de controle op gelekte wachtwoorden). Er gaat geen verzoek naar buiten.
-import { ProefFout, db, proefMailOphalen, proefMailVersturen, rpc } from "./db";
+import { ProefFout, db, proefFoto, proefLesMail, proefMailOphalen, proefMailVersturen, publiek, rpc } from "./db";
 
 export const PROEF_URL = "https://proef.invalid";
 
@@ -14,6 +14,8 @@ function uidUit(init?: RequestInit): string | null {
 }
 
 export function installeer() {
+  // Foto's uit de proef staan als data-url in de browser (zie fotoUrl in lib/lesblokken.ts).
+  (window as unknown as { proefFoto: typeof proefFoto }).proefFoto = proefFoto;
   const echt = window.fetch.bind(window);
   window.fetch = async (invoer: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof invoer === "string" ? invoer : invoer instanceof URL ? invoer.href : invoer.url;
@@ -33,11 +35,14 @@ export function installeer() {
         return json({ code: "P0001", details: f.code, message: f.message }, 400);
       }
     }
-    if (pad.startsWith("/rest/v1/")) return json([]); // lesblokken en sitefotos: leeg, de site toont dan haar vaste tekst
+    if (pad.startsWith("/rest/v1/")) return json(publiek(pad.slice("/rest/v1/".length)));
     if (pad === "/functions/v1/mail-ophalen" || pad === "/functions/v1/mail-versturen") {
       try {
         const b = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-        return json(pad.endsWith("ophalen") ? proefMailOphalen(uidUit(init)) : proefMailVersturen(uidUit(init), b.gesprek, b.tekst));
+        const u = uidUit(init);
+        return json(
+          pad.endsWith("ophalen") ? proefMailOphalen(u) : b.lesmoment ? proefLesMail(u, b.lesmoment, b.tekst) : proefMailVersturen(u, b.gesprek, b.tekst),
+        );
       } catch (e) {
         const f = e instanceof ProefFout ? e : new ProefFout("onbekend", "Er ging iets mis.");
         return json({ ok: false, code: f.code, fout: f.message }, 400);

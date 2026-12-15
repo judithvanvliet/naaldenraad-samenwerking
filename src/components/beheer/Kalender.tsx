@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { dag, tijd } from "@/lib/boeken";
+import { DAG_MS, STIJL, WEEKDAGEN, dagTekst, sleutel, type LesSoort as Soort } from "@/lib/kalender";
 import { cn } from "@/lib/utils";
 
 // Maandkalender in /beheer: per dag de lessen als gekleurd blokje. Op een telefoon stippen per dag,
@@ -9,7 +10,6 @@ import { cn } from "@/lib/utils";
 
 export type KalenderLes = { id: string; naam: string; begint_op: string };
 type Bezetting = { id: string; bezet: number; plekken: number };
-type Soort = "volwassenen" | "kinderen" | "cursus" | "afgezegd";
 type Les = KalenderLes & { soort: Soort; dag: string };
 
 type Props = {
@@ -23,23 +23,8 @@ type Props = {
   onKiesLes: (les: KalenderLes) => boolean;
 };
 
-const TZ = "Europe/Amsterdam";
-const sleutelFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 const maandFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: "UTC", month: "long", year: "numeric" });
-/** De kalenderdag in Nederland als jjjj-mm-dd. */
-const sleutel = (d: Date) => sleutelFmt.format(d);
-/** Een dag als tekst ("woensdag 13 januari"); twaalf uur 's middags valt in Nederland altijd op dezelfde dag. */
-const dagTekst = (dagSleutel: string) => dag(`${dagSleutel}T12:00:00Z`);
 const twee = (n: number) => String(n).padStart(2, "0");
-const DAG_MS = 86_400_000;
-const WEEKDAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"];
-
-const STIJL: Record<Soort, { naam: string; blok: string; stip: string }> = {
-  volwassenen: { naam: "Volwassenen", blok: "border border-aubergine bg-aubergine text-white", stip: "bg-aubergine" },
-  kinderen: { naam: "Kinderen", blok: "border border-magenta bg-magenta text-white", stip: "bg-magenta" },
-  cursus: { naam: "Cursus", blok: "border border-aubergine bg-roze text-aubergine", stip: "border border-aubergine bg-roze" },
-  afgezegd: { naam: "Afgezegd", blok: "border border-dashed border-gedempt bg-white text-gedempt line-through", stip: "border border-dashed border-gedempt bg-white" },
-};
 
 const knopRond =
   "inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-aubergine bg-transparent px-4 text-[0.9375rem] font-semibold text-aubergine hover:bg-aubergine hover:text-white";

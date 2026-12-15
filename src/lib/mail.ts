@@ -88,3 +88,21 @@ export async function versturen(gesprek: string, tekst: string): Promise<Verstuu
   if (!u.ok) return { ok: false, code: u.code, fout: u.fout ?? MELDING };
   return { ok: true, kopie: u.kopie !== false };
 }
+
+export type Deelnemersmail = { ok: true; verstuurd: number; mislukt: number } | { ok: false; code?: string; fout: string };
+
+/** Bericht aan alle deelnemers van een les. De ontvangers bepaalt de database, niet de browser. */
+export async function mailDeelnemers(lesmoment: string, tekst: string): Promise<Deelnemersmail> {
+  const u = await roepAan("mail-versturen", { lesmoment, tekst });
+  if (!u.ok) return { ok: false, code: u.code, fout: u.fout ?? MELDING };
+  return { ok: true, verstuurd: Number(u.verstuurd ?? 0), mislukt: Number(u.mislukt ?? 0) };
+}
+
+/** Wie er achter een adres zit: iemand die lessen volgt of een account heeft, of iemand die alleen het formulier invulde. */
+export type Afzender = { email: string; naam: string | null; soort: "cursist" | "site" };
+
+export async function afzenders(): Promise<Map<string, Afzender>> {
+  const { data, error } = await supabase.rpc("beheer_mail_afzenders");
+  if (error) throw new Error(MELDING);
+  return new Map(((data ?? []) as Afzender[]).map((a) => [a.email, a]));
+}

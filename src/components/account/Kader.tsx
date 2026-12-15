@@ -1,3 +1,4 @@
+import Klantmenu from "@/components/Klantmenu";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useNoindex } from "@/lib/noindex";
@@ -9,9 +10,10 @@ const Kader = ({ titel, children, ingelogd, breed }: { titel: string; children: 
     <div className="min-h-screen bg-roze px-4 py-8 sm:px-6 sm:py-10">
       {/* Formulieren blijven smal en leesbaar; Mijn account mag op een groot scherm breder, in twee kolommen. */}
       <main className={`mx-auto flex flex-col gap-6 ${breed ? "max-w-[1100px]" : "max-w-[760px]"}`}>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <div className="flex items-center gap-x-4 gap-y-1 md:flex-wrap md:justify-between">
+          <Klantmenu />
           <h1 className="m-0 font-kop text-3xl font-medium text-magenta">{titel}</h1>
-          <nav aria-label="Account" className="flex flex-wrap gap-x-5 font-semibold">
+          <nav aria-label="Account" className="hidden flex-wrap gap-x-5 font-semibold md:flex">
             {ingelogd && <Link to="/account" className="inline-flex min-h-[44px] items-center">Mijn account</Link>}
             <Link to="/" reloadDocument className="inline-flex min-h-[44px] items-center">Naar de site</Link>
           </nav>

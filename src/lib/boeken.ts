@@ -26,7 +26,26 @@ export type Acties = {
   kaart_drie: { tot: string | null } | null;
   strip_procent: { tot: string | null; procent: number } | null;
   tweede_les: { tot: string | null; korting_cent: number } | null;
+  /** Acties die Judith zelf heeft toegevoegd (migratie 20261215000100). */
+  eigen?: EigenActie[];
 };
+
+export type ActieDoel = "losse_les" | "strippenkaart" | "cursus";
+export type EigenActie = { id: string; naam: string; geldt_voor: ActieDoel; procent: number | null; korting_cent: number | null; tot: string };
+
+/**
+ * De korting die nu geldt op dit bedrag. De database rekent hetzelfde (privaat.eigen_actie) en bepaalt wat er betaald wordt.
+ * Acties tellen niet op: de hoogste korting wint, en er blijft altijd iets te betalen over.
+ */
+export function besteActie(acties: Acties | undefined, doel: ActieDoel, prijsCent: number): { naam: string; korting: number; tot: string } | null {
+  let beste: { naam: string; korting: number; tot: string } | null = null;
+  for (const a of acties?.eigen ?? []) {
+    if (a.geldt_voor !== doel) continue;
+    const korting = a.korting_cent ?? Math.round((prijsCent * (a.procent ?? 0)) / 100);
+    if (korting > 0 && korting < prijsCent && korting > (beste?.korting ?? 0)) beste = { naam: a.naam, korting, tot: a.tot };
+  }
+  return beste;
+}
 
 /** Een vaste reeks lessen die je in één keer boekt en betaalt. */
 export type Cursus = {
@@ -50,6 +69,46 @@ export type Aanbod = {
   agenda: Lesmoment[];
   acties?: Acties;
 };
+
+/** Waar iemand naar kijkt in de agenda: alles, of alleen een deel van het aanbod. Staat in de url als ?aanbod=. */
+export const FILTERS = [
+  { id: "alles", naam: "Alles" },
+  { id: "kids-studio", naam: "Kids Studio" },
+  { id: "eigen-project", naam: "Eigen project" },
+  { id: "cursussen", naam: "Cursussen" },
+] as const;
+export type Filter = (typeof FILTERS)[number]["id"];
+export const leesFilter = (s: string | null): Filter => FILTERS.find((f) => f.id === s)?.id ?? "alles";
+
+/** Eén regel in de agenda: een les die je los boekt, of een les die bij een cursus hoort. */
+export type AgendaItem = {
+  id: string;
+  begint_op: string;
+  duur_minuten: number;
+  naam: string;
+  vrij: number;
+} & ({ soort: Doelgroep; les: Lesmoment } | { soort: "cursus"; cursus: Cursus; nummer: number });
+
+/** De losse lessen en de cursuslessen samen, op tijd. Cursuslessen die al geweest zijn vallen weg. */
+export function agendaItems(aanbod: Pick<Aanbod, "agenda" | "cursussen">, filter: Filter = "alles"): AgendaItem[] {
+  const items: AgendaItem[] = [];
+  if (filter !== "cursussen") {
+    for (const les of aanbod.agenda) {
+      if (les.status !== "gepland") continue;
+      if (filter === "kids-studio" && les.doelgroep !== "kinderen") continue;
+      if (filter === "eigen-project" && les.doelgroep !== "volwassenen") continue;
+      items.push({ id: les.id, begint_op: les.begint_op, duur_minuten: les.duur_minuten, naam: les.les, vrij: les.vrij, soort: les.doelgroep, les });
+    }
+  }
+  if (filter === "alles" || filter === "cursussen") {
+    for (const c of aanbod.cursussen) {
+      c.lessen.forEach((begint_op, i) =>
+        items.push({ id: `${c.id}-${i + 1}`, begint_op, duur_minuten: c.duur_minuten, naam: c.naam, vrij: c.vrij, soort: "cursus", cursus: c, nummer: i + 1 }),
+      );
+    }
+  }
+  return items.sort((a, b) => a.begint_op.localeCompare(b.begint_op));
+}
 
 /** Een gratis kinderles: alleen te boeken met een ouderaccount, per kind, zonder betaling. */
 export const isGratisKinderles = (les: Pick<Lesmoment, "prijs_cent" | "doelgroep">) =>

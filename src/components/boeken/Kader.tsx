@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import Klantmenu from "@/components/Klantmenu";
 import { onthoudenCode } from "@/lib/boeken";
 
 export const kaart = "rounded-[20px] bg-white p-6 sm:p-8";
@@ -15,16 +16,17 @@ export const Proefband = () => (
 );
 
 /** Gedeelde opmaak van de boekpagina's: proefband, kop met navigatie, en de inhoud op roze. */
-const Kader = ({ titel, proef, children }: { titel: string; proef: boolean; children: ReactNode }) => {
+const Kader = ({ titel, proef, breed, children }: { titel: string; proef: boolean; breed?: boolean; children: ReactNode }) => {
   const code = onthoudenCode();
   return (
     <div className="min-h-screen bg-roze">
       {proef && <Proefband />}
       <div className="px-4 py-8 sm:px-6 sm:py-10">
-        <main className="mx-auto flex max-w-[760px] flex-col gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <main className={`mx-auto flex flex-col gap-6 ${breed ? "max-w-[1100px]" : "max-w-[760px]"}`}>
+          <div className="flex items-center gap-x-4 gap-y-1 md:flex-wrap md:justify-between">
+            <Klantmenu />
             <h1 className="m-0 font-kop text-3xl font-medium text-magenta">{titel}</h1>
-            <nav aria-label="Boeken" className="flex flex-wrap gap-x-5 font-semibold">
+            <nav aria-label="Boeken" className="hidden flex-wrap gap-x-5 font-semibold md:flex">
               <Link to="/boeken" className="inline-flex min-h-[44px] items-center">Agenda</Link>
               <Link to="/cursussen" className="inline-flex min-h-[44px] items-center">Cursussen</Link>
               {code && <Link to={`/mijn/${code}`} className="inline-flex min-h-[44px] items-center">Mijn lessen</Link>}

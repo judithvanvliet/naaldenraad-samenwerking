@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
@@ -9,23 +9,30 @@ import { useSessie } from "@/lib/account";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import {
   BoekFout,
+  FILTERS,
+  agendaItems,
+  besteActie,
   boekCursus,
   boekLosseLes,
   boekMetStrip,
   dagEnTijd,
   dagKort,
+  datum,
   euro,
   haalAanbod,
   haalEnKoppelAccount,
   haalOverzicht,
   isGratisKinderles,
+  leesFilter,
   koopKaart,
   onthoudCode,
   onthoudenCode,
   startBetaling,
   tijdvak,
   type Aanbod,
+  type ActieDoel,
   type Acties,
+  type AgendaItem,
   type Cursus,
   type Doelgroep,
   type Kaartsoort,
@@ -33,6 +40,7 @@ import {
   type Overzicht,
 } from "@/lib/boeken";
 import { useNoindex } from "@/lib/noindex";
+import { cn } from "@/lib/utils";
 
 type BetaalKeuze = { soort: "les"; les: Lesmoment } | { soort: "kaart"; kaart: Kaartsoort } | { soort: "cursus"; cursus: Cursus };
 /** Gratis kinderlessen gaan niet langs afrekenen maar via het ouderaccount. */
@@ -42,6 +50,31 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Prijs na de eenmalige openingskorting op een gewone strippenkaart (de database rekent hetzelfde). */
 const metProcent = (cent: number, procent: number) => cent - Math.round((cent * procent) / 100);
+
+/** De korting op een strippenkaart: de openingskorting of een eigen actie, net wat het meeste geeft. */
+const kaartKorting = (k: Kaartsoort, acties: Acties | undefined): { tekst: string; prijs: number; eenmalig: boolean } | null => {
+  if (k.actie) return null;
+  const eigen = besteActie(acties, "strippenkaart", k.prijs_cent);
+  const opening = acties?.strip_procent ? metProcent(k.prijs_cent, acties.strip_procent.procent) : null;
+  if (opening !== null && (!eigen || opening <= k.prijs_cent - eigen.korting)) return { tekst: "Met openingskorting", prijs: opening, eenmalig: true };
+  return eigen ? { tekst: `Met ${eigen.naam}`, prijs: k.prijs_cent - eigen.korting, eenmalig: false } : null;
+};
+
+const ACTIE_OP: Record<ActieDoel, string> = { losse_les: "een losse les", strippenkaart: "een strippenkaart", cursus: "een cursus" };
+
+/** Balkjes voor de acties die Judith zelf heeft toegevoegd. Loopt er niets, dan staat hier niets. */
+const EigenActies = ({ acties, doel }: { acties: Acties | undefined; doel: ActieDoel }) => (
+  <>
+    {(acties?.eigen ?? [])
+      .filter((a) => a.geldt_voor === doel)
+      .map((a) => (
+        <p key={a.id} className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
+          <strong>{a.naam}.</strong> Je krijgt {a.procent ? `${a.procent}%` : euro(a.korting_cent ?? 0)} korting op {ACTIE_OP[doel]}, tot en
+          met {datum(`${a.tot}T12:00:00Z`)}.
+        </p>
+      ))}
+  </>
+);
 
 /** Wie is ingelogd: de boeking komt dan op het e-mailadres van het account, zodat hij in Mijn account staat. */
 type Ingelogd = { voornaam: string; email: string };
@@ -72,6 +105,9 @@ const Afrekenen = ({
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
   const turnstileRef = useRef<TurnstileHandle>(null);
+  const lesActie = keuze.soort === "les" ? besteActie(acties, "losse_les", keuze.les.prijs_cent) : null;
+  const cursusActie = keuze.soort === "cursus" ? besteActie(acties, "cursus", keuze.cursus.prijs_cent) : null;
+  const korting = keuze.soort === "kaart" ? kaartKorting(keuze.kaart, acties) : null;
 
   const verstuur = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,24 +156,28 @@ const Afrekenen = ({
       <p className="m-0">
         {keuze.soort === "les" ? (
           <>
-            <strong>{keuze.les.les}</strong>, {dagEnTijd(keuze.les.begint_op)}. Je betaalt {euro(keuze.les.prijs_cent)}.
+            <strong>{keuze.les.les}</strong>, {dagEnTijd(keuze.les.begint_op)}. Je betaalt{" "}
+            {euro(keuze.les.prijs_cent - (lesActie?.korting ?? 0))}
+            {lesActie && `, met ${euro(lesActie.korting)} korting door ${lesActie.naam}`}.
           </>
         ) : keuze.soort === "cursus" ? (
           <>
             <strong>{keuze.cursus.naam}</strong>, {keuze.cursus.lessen.length} lessen vanaf{" "}
-            {dagEnTijd(keuze.cursus.lessen[0])}. Je betaalt {euro(keuze.cursus.prijs_cent)} voor de hele cursus.
+            {dagEnTijd(keuze.cursus.lessen[0])}. Je betaalt{" "}
+            {euro(keuze.cursus.prijs_cent - (cursusActie?.korting ?? 0))} voor de hele cursus
+            {cursusActie && `, met ${euro(cursusActie.korting)} korting door ${cursusActie.naam}`}.
           </>
         ) : (
           <>
             <strong>{keuze.kaart.naam}</strong> voor {euro(keuze.kaart.prijs_cent)}. De kaart is {keuze.kaart.geldig_maanden} maanden
             geldig vanaf vandaag en staat op jouw naam.
-            {acties?.strip_procent && !keuze.kaart.actie && (
+            {korting?.eenmalig && acties?.strip_procent && (
               <>
-                {" "}Bij de opening krijg je eenmalig {acties.strip_procent.procent}% korting, dan betaal je{" "}
-                {euro(metProcent(keuze.kaart.prijs_cent, acties.strip_procent.procent))}. Kreeg je die korting al eens op dit
-                e-mailadres, dan geldt de gewone prijs. Bij het betalen zie je het bedrag.
+                {" "}Bij de opening krijg je eenmalig {acties.strip_procent.procent}% korting, dan betaal je {euro(korting.prijs)}. Kreeg
+                je die korting al eens op dit e-mailadres, dan geldt de gewone prijs. Bij het betalen zie je het bedrag.
               </>
             )}
+            {korting && !korting.eenmalig && ` ${korting.tekst} betaal je ${euro(korting.prijs)}.`}
           </>
         )}
       </p>
@@ -203,6 +243,17 @@ const Afrekenen = ({
   );
 };
 
+type Deel = "les" | "kaart" | "cursus";
+const DELEN: { id: Deel; tekst: string }[] = [
+  { id: "les", tekst: "Les boeken" },
+  { id: "kaart", tekst: "Strippenkaart kopen" },
+  { id: "cursus", tekst: "Cursus kopen" },
+];
+/** "kopen" staat nog in oudere links; daar stonden de strippenkaarten en cursussen samen. */
+const leesDeel = (s: string | null): Deel => (s === "cursus" ? "cursus" : s === "kaart" || s === "kopen" ? "kaart" : "les");
+
+const tekstKnop = "cursor-pointer border-0 bg-transparent p-0 font-semibold text-aubergine underline";
+
 const Boeken = () => {
   useNoindex("Lessen boeken – Naald&Raad");
   const [aanbod, setAanbod] = useState<Aanbod | null>(null);
@@ -214,7 +265,8 @@ const Boeken = () => {
   // Ingelogd: naam en adres alvast invullen, en de strippen van het account tonen ook als de link uit de mail
   // niet op dit apparaat is geopend.
   useEffect(() => {
-    if (!sessie?.user.email) return setIngelogd(null);
+    // De beheerder in de proefversie heeft geen e-mailadres; die vult hier net als een gast een naam en adres in.
+    if (!sessie?.user.email || !EMAIL_RE.test(sessie.user.email)) return setIngelogd(null);
     let actief = true;
     const email = sessie.user.email.toLowerCase();
     supabase.from("profielen").select("voornaam").eq("id", sessie.user.id).maybeSingle().then(({ data }) => {
@@ -231,11 +283,16 @@ const Boeken = () => {
     };
   }, [sessie]);
   const [keuze, setKeuze] = useState<Keuze | null>(null);
-  // Twee delen: lessen inboeken, en strippenkaarten of cursussen kopen. Het deel staat in de url (?deel=kopen),
-  // zodat een link vanaf de site of uit een mail meteen op het goede deel opent.
+  // Drie delen: een les boeken, een strippenkaart kopen of een cursus kopen. Het deel staat in de url (?deel=kaart),
+  // net als het filter (?aanbod=kids-studio) en een les of cursus waar iemand op klikte (?les= en ?cursus=).
+  // Zo opent een link vanaf de site, uit het account of uit een mail meteen op de goede plek.
   const [params, setParams] = useSearchParams();
-  const deel: "lessen" | "kopen" = params.get("deel") === "kopen" ? "kopen" : "lessen";
-  const kiesDeel = (d: "lessen" | "kopen") => setParams(d === "kopen" ? { deel: "kopen" } : {}, { replace: true });
+  const deel = leesDeel(params.get("deel"));
+  const filter = leesFilter(params.get("aanbod"));
+  const startles = params.get("les");
+  const gekozenCursus = params.get("cursus");
+  const ga = (d: Deel, extra: Record<string, string> = {}) =>
+    setParams({ ...(d === "les" ? {} : { deel: d }), ...(filter === "alles" ? {} : { aanbod: filter }), ...extra });
   const [fout, setFout] = useState("");
   const [melding, setMelding] = useState("");
   const [bezig, setBezig] = useState("");
@@ -283,6 +340,57 @@ const Boeken = () => {
     laad();
   };
 
+  // Vanuit de agenda naar het blok van de cursus: in beeld en met de focus erop.
+  const geladen = !!aanbod;
+  useEffect(() => {
+    if (deel !== "cursus" || !gekozenCursus || !geladen || keuze) return;
+    const el = document.getElementById(`cursus-${gekozenCursus}`);
+    const rustig = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ behavior: rustig ? "auto" : "smooth", block: "center" });
+  }, [deel, gekozenCursus, geladen, keuze]);
+
+  // Een andere keuze uit het menu terwijl iemand aan het afrekenen is: sluit het afrekenen.
+  useEffect(() => setKeuze(null), [params]);
+
+  const items = useMemo(() => (aanbod ? agendaItems(aanbod, filter) : []), [aanbod, filter]);
+  // Alleen filters waar ook iets onder staat.
+  const filters = useMemo(() => (aanbod ? FILTERS.filter((f) => f.id === filter || agendaItems(aanbod, f.id).length > 0) : []), [aanbod, filter]);
+  const kaarten = (aanbod?.kaarten ?? []).filter((k) =>
+    filter === "kids-studio" ? k.doelgroep === "kinderen" : filter === "eigen-project" ? k.doelgroep === "volwassenen" : true,
+  );
+
+  const lesKnoppen = (item: AgendaItem) => {
+    if (item.soort === "cursus") {
+      return (
+        <button type="button" onClick={() => ga("cursus", { cursus: item.cursus.id })} className={knopPrimair}>
+          Bekijk de cursus
+        </button>
+      );
+    }
+    const { les } = item;
+    if (isGratisKinderles(les)) {
+      return les.vrij === 0 ? null : (
+        <button type="button" onClick={() => kies({ soort: "kinderen", les })} className={knopPrimair}>Kinderen aanmelden</button>
+      );
+    }
+    if (geboekt.has(les.id)) return <span className="font-semibold text-magenta">Je staat erbij</span>;
+    if (les.vrij === 0) return null;
+    const kanMetStrip = !!mijn && les.strip_geldig && strippenVoor(les.doelgroep) > 0;
+    return (
+      <>
+        {kanMetStrip && (
+          <button type="button" disabled={bezig === les.id} onClick={() => metStrip(les)} className={knopPrimair}>
+            {bezig === les.id ? "Even geduld…" : "Boek met strip"}
+          </button>
+        )}
+        <button type="button" onClick={() => kies({ soort: "les", les })} className={kanMetStrip ? knopSecundair : knopPrimair}>
+          Losse les
+        </button>
+      </>
+    );
+  };
+
   const kies = (k: Keuze) => {
     setKeuze(k);
     setFout("");
@@ -291,7 +399,7 @@ const Boeken = () => {
   };
 
   return (
-    <Kader titel="Lessen boeken" proef={aanbod?.proefmodus ?? false}>
+    <Kader titel="Lessen boeken" proef={aanbod?.proefmodus ?? false} breed={!keuze}>
       {keuze && keuze.soort === "kinderen" && (
         <KinderenAanmelden
           les={keuze.les}
@@ -335,40 +443,41 @@ const Boeken = () => {
       <p role="status" className={melding ? `${kaart} m-0 font-semibold text-aubergine` : "sr-only"}>{melding}</p>
 
       {!keuze && (
-        <div role="tablist" aria-label="Wat wil je doen?" className="flex flex-wrap gap-2">
-          {(
-            [
-              ["lessen", "Lessen boeken"],
-              ["kopen", "Strippenkaart of cursus kopen"],
-            ] as const
-          ).map(([d, tekst]) => (
+        <div role="tablist" aria-label="Wat wil je doen?" className="grid gap-2 sm:grid-cols-3">
+          {DELEN.map((d) => (
             <button
-              key={d}
+              key={d.id}
               type="button"
               role="tab"
-              id={`tab-${d}`}
-              aria-controls={`deel-${d}`}
-              aria-selected={deel === d}
-              onClick={() => kiesDeel(d)}
-              className={
-                deel === d
-                  ? "inline-flex min-h-[44px] cursor-pointer items-center rounded-full border-[1.5px] border-aubergine bg-aubergine px-5 font-semibold text-white"
-                  : knopSecundair
-              }
+              id={`tab-${d.id}`}
+              aria-controls={`deel-${d.id}`}
+              aria-selected={deel === d.id}
+              onClick={() => ga(d.id)}
+              className={cn(
+                "min-h-[52px] cursor-pointer rounded-2xl border-[1.5px] border-aubergine px-4 text-center font-bold",
+                deel === d.id ? "bg-aubergine text-white" : "bg-white text-aubergine hover:bg-creme",
+              )}
+              style={{ fontFamily: "inherit", fontSize: "inherit" }}
             >
-              {tekst}
+              {d.tekst}
             </button>
           ))}
         </div>
       )}
 
-      {!keuze && deel === "lessen" && (
-        <div role="tabpanel" id="deel-lessen" aria-labelledby="tab-lessen" className="flex flex-col gap-6">
+      {!keuze && deel === "les" && (
+        <div role="tabpanel" id="deel-les" aria-labelledby="tab-les">
           <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="agenda-kop">
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-3">
               <h2 id="agenda-kop" className="kop-h2">Agenda</h2>
+              <p className="m-0">
+                Je boekt met een{" "}
+                <button type="button" onClick={() => ga("kaart")} className={tekstKnop}>strippenkaart</button> of een losse les. Een{" "}
+                <button type="button" onClick={() => ga("cursus")} className={tekstKnop}>cursus</button> koop je in één keer. Nog niets
+                gekocht? Begin daar.
+              </p>
               <p className="m-0 text-gedempt">
-                Kies een les. Afzeggen of verzetten kan kosteloos tot {aanbod?.afzegtermijn_uren ?? 24} uur voor de les begint.
+                Een les kun je kosteloos afzeggen of verzetten tot {aanbod?.afzegtermijn_uren ?? 24} uur voordat hij begint.
               </p>
               {aanbod?.acties?.tweede_les && (
                 <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
@@ -377,78 +486,126 @@ const Boeken = () => {
                   vriend of vriendin die je meeneemt.
                 </p>
               )}
-              {aanbod && (aanbod.kaarten.length > 0 || aanbod.cursussen.length > 0) && (
-                <p className="m-0 text-gedempt">
-                  Met strippen boeken of een hele cursus nemen? Die koop je onder{" "}
-                  <button type="button" onClick={() => kiesDeel("kopen")} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-aubergine underline">
-                    Strippenkaart of cursus kopen
-                  </button>
-                  .
-                </p>
-              )}
+              <EigenActies acties={aanbod?.acties} doel="losse_les" />
             </div>
+            {filters.length > 2 && (
+              <div role="group" aria-label="Wat wil je zien?" className="flex flex-wrap gap-2">
+                {filters.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={filter === f.id}
+                    onClick={() => setParams(f.id === "alles" ? {} : { aanbod: f.id }, { replace: true })}
+                    className={cn(
+                      "min-h-[44px] cursor-pointer rounded-full border-[1.5px] px-4 text-[0.9375rem] font-semibold",
+                      filter === f.id ? "border-magenta bg-magenta text-white" : "border-oudroze bg-white text-aubergine hover:border-aubergine",
+                    )}
+                    style={{ fontFamily: "inherit" }}
+                  >
+                    {f.naam}
+                  </button>
+                ))}
+              </div>
+            )}
             {!aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
             {aanbod && (
               <Agenda
-                lessen={aanbod.agenda.filter((l) => l.status === "gepland")}
-                actie={(les) => {
-                  if (isGratisKinderles(les)) {
-                    return les.vrij === 0 ? null : (
-                      <button type="button" onClick={() => kies({ soort: "kinderen", les })} className={knopPrimair}>
-                        Kinderen aanmelden
-                      </button>
-                    );
-                  }
-                  if (geboekt.has(les.id)) return <span className="font-semibold text-magenta">Je staat erbij</span>;
-                  if (les.vrij === 0) return null;
-                  const kanMetStrip = !!mijn && les.strip_geldig && strippenVoor(les.doelgroep) > 0;
-                  return (
-                    <>
-                      {kanMetStrip && (
-                        <button type="button" disabled={bezig === les.id} onClick={() => metStrip(les)} className={knopPrimair}>
-                          {bezig === les.id ? "Even geduld…" : "Boek met strip"}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => kies({ soort: "les", les })}
-                        className={kanMetStrip ? knopSecundair : knopPrimair}
-                      >
-                        Losse les
-                      </button>
-                    </>
-                  );
-                }}
+                key={`${filter}-${startles ?? ""}`}
+                items={items}
+                start={startles}
+                leeg={filter === "alles" ? undefined : "Hiervoor staat nu niets in de agenda."}
+                onCursus={(item) => ga("cursus", { cursus: item.cursus.id })}
+                actie={lesKnoppen}
               />
             )}
           </section>
         </div>
       )}
 
-      {!keuze && deel === "kopen" && (
-        <div role="tabpanel" id="deel-kopen" aria-labelledby="tab-kopen" className="flex flex-col gap-6">
-          {aanbod && aanbod.kaarten.length === 0 && aanbod.cursussen.length === 0 && (
-            <p className={`${kaart} m-0`}>Er zijn op dit moment geen strippenkaarten of cursussen te koop.</p>
-          )}
-          {aanbod && aanbod.cursussen.length > 0 && (
-            <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="cursussen-kop">
-              <div className="flex flex-col gap-1">
-                <h2 id="cursussen-kop" className="kop-h2">Cursussen</h2>
-                <p className="m-0 text-gedempt">
-                  Een cursus boek je als geheel. Je betaalt één keer en je plek staat in alle lessen vast.
+      {!keuze && deel === "kaart" && (
+        <div role="tabpanel" id="deel-kaart" aria-labelledby="tab-kaart">
+          <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="kaarten-kop">
+            <div className="flex flex-col gap-3">
+              <h2 id="kaarten-kop" className="kop-h2">Strippenkaarten</h2>
+              <p className="m-0 text-gedempt">
+                Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk. De Kids Studio heeft
+                een eigen strippenkaart.
+              </p>
+              {aanbod?.acties?.strip_procent && (
+                <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
+                  <strong>Openingsactie.</strong> Op je eerste strippenkaart krijg je {aanbod.acties.strip_procent.procent}% korting.
+                  {aanbod.acties.kaart_drie ? " De kaart van drie lessen heeft al een actieprijs." : ""}
                 </p>
-              </div>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {aanbod.cursussen.map((c) => (
-                  <li key={c.id} className="flex flex-col gap-3 rounded-2xl border border-roze bg-creme p-4">
+              )}
+              <EigenActies acties={aanbod?.acties} doel="strippenkaart" />
+              {kaarten.length < (aanbod?.kaarten.length ?? 0) && (
+                <p className="m-0">
+                  Je ziet de kaarten voor {filter === "kids-studio" ? "de Kids Studio" : "volwassenen"}.{" "}
+                  <button type="button" onClick={() => setParams({ deel: "kaart" }, { replace: true })} className={tekstKnop}>Toon alle kaarten</button>
+                </p>
+              )}
+            </div>
+            {!aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
+            {aanbod && kaarten.length === 0 && <p className="m-0">Er zijn op dit moment geen strippenkaarten te koop.</p>}
+            <ul className="m-0 grid list-none gap-2 p-0 lg:grid-cols-2">
+              {kaarten.map((k) => {
+                const korting = kaartKorting(k, aanbod?.acties);
+                return (
+                  <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze bg-creme p-4">
+                    <div className="flex min-w-[12rem] flex-1 flex-col">
+                      <span className="font-bold">
+                        {k.naam}
+                        {k.actie && <span className="ml-2 rounded-full bg-magenta px-2 py-[0.1rem] text-[0.8125rem] font-semibold text-white">Openingsactie</span>}
+                      </span>
+                      <span className="text-gedempt">
+                        {k.doelgroep === "kinderen" ? "Alleen voor de Kids Studio · " : ""}
+                        {euro(k.prijs_cent)} · {euro(Math.round(k.prijs_cent / k.strippen))} per les · {k.geldig_maanden} maanden geldig
+                      </span>
+                      {korting && <span className="text-[0.9375rem] font-semibold text-magenta">{korting.tekst} {euro(korting.prijs)}</span>}
+                    </div>
+                    <button type="button" onClick={() => kies({ soort: "kaart", kaart: k })} className={knopSecundair}>Kopen</button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      {!keuze && deel === "cursus" && (
+        <div role="tabpanel" id="deel-cursus" aria-labelledby="tab-cursus">
+          <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="cursussen-kop">
+            <div className="flex flex-col gap-3">
+              <h2 id="cursussen-kop" className="kop-h2">Cursussen</h2>
+              <p className="m-0 text-gedempt">
+                Een cursus boek je als geheel. Je betaalt één keer en je plek staat in alle lessen vast. Wat je leert, lees je bij{" "}
+                <Link to="/cursussen">Cursussen en lessen</Link>.
+              </p>
+              <EigenActies acties={aanbod?.acties} doel="cursus" />
+            </div>
+            {!aanbod && !fout && <p className="m-0 text-gedempt">Laden…</p>}
+            {aanbod && aanbod.cursussen.length === 0 && <p className="m-0">Er is op dit moment geen cursus te koop.</p>}
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {(aanbod?.cursussen ?? []).map((c) => {
+                const korting = besteActie(aanbod?.acties, "cursus", c.prijs_cent);
+                return (
+                  <li
+                    key={c.id}
+                    id={`cursus-${c.id}`}
+                    tabIndex={-1}
+                    className={cn("flex flex-col gap-3 rounded-2xl border bg-creme p-4", gekozenCursus === c.id ? "border-magenta ring-1 ring-magenta" : "border-roze")}
+                  >
                     <div className="flex flex-col">
                       <span className="font-bold text-aubergine">{c.naam}</span>
                       <span className="text-gedempt">
                         {c.lessen.length} lessen · {tijdvak(c.lessen[0], c.duur_minuten)} · {euro(c.prijs_cent)}
                       </span>
+                      {korting && (
+                        <span className="text-[0.9375rem] font-semibold text-magenta">Met {korting.naam} {euro(c.prijs_cent - korting.korting)}</span>
+                      )}
                       <span>{c.lessen.map((l) => dagKort(l)).join(", ")}</span>
                       {c.toelichting && <span className="text-gedempt">{c.toelichting}</span>}
-                      <span className={c.vrij === 0 ? "text-[0.9375rem] font-semibold text-fout" : "text-[0.9375rem] font-semibold text-aubergine"}>
+                      <span className={cn("text-[0.9375rem] font-semibold", c.vrij === 0 ? "text-fout" : "text-aubergine")}>
                         {c.vrij === 0 ? "Vol" : c.vrij === 1 ? "Nog 1 plek" : `Nog ${c.vrij} plekken`}
                       </span>
                     </div>
@@ -458,50 +615,10 @@ const Boeken = () => {
                       </button>
                     )}
                   </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {aanbod && aanbod.kaarten.length > 0 && (
-            <section className={`${kaart} flex flex-col gap-5`} aria-labelledby="kaarten-kop">
-              <div className="flex flex-col gap-1">
-                <h2 id="kaarten-kop" className="kop-h2">Strippenkaarten</h2>
-                <p className="m-0 text-gedempt">
-                  Met een strippenkaart boek je voordeliger en kies je per keer je les. De kaart is persoonlijk. De Kids Studio heeft
-                  een eigen strippenkaart.
-                </p>
-                {aanbod.acties?.strip_procent && (
-                  <p className="m-0 rounded-2xl border-2 border-dashed border-magenta bg-creme p-3 text-aubergine">
-                    <strong>Openingsactie.</strong> Op je eerste strippenkaart krijg je {aanbod.acties.strip_procent.procent}% korting.
-                    {aanbod.acties.kaart_drie ? " De kaart van drie lessen heeft al een actieprijs." : ""}
-                  </p>
-                )}
-              </div>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {aanbod.kaarten.map((k) => (
-                  <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-roze bg-creme p-4">
-                    <div className="flex flex-col">
-                      <span className="font-bold">
-                        {k.naam}
-                        {k.actie && <span className="ml-2 rounded-full bg-magenta px-2 py-[0.1rem] text-[0.8125rem] font-semibold text-white">Openingsactie</span>}
-                      </span>
-                      <span className="text-gedempt">
-                        {k.doelgroep === "kinderen" ? "Alleen voor de Kids Studio · " : ""}
-                        {euro(k.prijs_cent)} · {euro(Math.round(k.prijs_cent / k.strippen))} per les · {k.geldig_maanden} maanden geldig
-                      </span>
-                      {aanbod.acties?.strip_procent && !k.actie && (
-                        <span className="text-[0.9375rem] font-semibold text-magenta">
-                          Met openingskorting {euro(metProcent(k.prijs_cent, aanbod.acties.strip_procent.procent))}
-                        </span>
-                      )}
-                    </div>
-                    <button type="button" onClick={() => kies({ soort: "kaart", kaart: k })} className={knopSecundair}>Kopen</button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                );
+              })}
+            </ul>
+          </section>
         </div>
       )}
     </Kader>

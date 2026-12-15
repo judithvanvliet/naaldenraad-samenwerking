@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Kader, { kaart, knopPrimair } from "@/components/boeken/Kader";
-import { CURSUSINFO, type Cursusinfo } from "@/lib/cursusinfo";
+import type { Cursusinfo } from "@/lib/cursusinfo";
+import { boekLink, useCursussen } from "@/lib/cursusteksten";
 
 const PROEF = import.meta.env.VITE_PROEF === "true";
-const ZICHTBAAR = CURSUSINFO.filter((c) => !c.verborgen);
 
 /** Knop naar het boeken: de agenda, of een site van buiten als de cursus daar geboekt wordt. */
 const BoekKnop = ({ c }: { c: Cursusinfo }) =>
@@ -16,43 +16,52 @@ const BoekKnop = ({ c }: { c: Cursusinfo }) =>
     </p>
   ) : (
     <p className="m-0">
-      <Link to="/boeken" className={`${knopPrimair} inline-flex min-h-[44px] items-center no-underline`}>Naar de agenda om te boeken</Link>
+      <Link to={boekLink(c.id)} className={`${knopPrimair} inline-flex min-h-[44px] items-center no-underline`}>
+        {boekLink(c.id).includes("aanbod") ? "Bekijk de lessen in de agenda" : "Bekijk data en prijs"}
+      </Link>
     </p>
   );
 
 /** Wat elke cursus en les inhoudt. Prijzen en data staan in de agenda, die komen uit de database. */
 const Cursussen = () => {
+  const cursussen = useCursussen();
+  // ?naar=kids-studio, want de proefversie gebruikt routes achter een # en heeft dus geen gewone ankers.
+  const [params] = useSearchParams();
+  const naar = params.get("naar");
+
   useEffect(() => {
     const oud = document.title;
     document.title = "Cursussen en lessen – Naald&Raad";
-    const doel = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
-    if (doel) doel.scrollIntoView();
-    else window.scrollTo(0, 0);
     return () => {
       document.title = oud;
     };
   }, []);
+  useEffect(() => {
+    const doel = document.getElementById(naar ?? window.location.hash.slice(1));
+    if (doel) doel.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [naar]);
 
   return (
     <Kader titel="Cursussen en lessen" proef={PROEF}>
-      <nav aria-label="Op deze pagina" className={`${kaart} flex flex-col gap-2`}>
-        <p className="m-0 text-gedempt">
-          Hier lees je wat elke cursus en les inhoudt. Data, prijzen en vrije plekken vind je in de{" "}
-          <Link to="/boeken">agenda</Link>.
-        </p>
-        <ul className="m-0 grid grid-cols-1 gap-2 pl-0 [list-style:none] sm:flex sm:flex-wrap">
-          {ZICHTBAAR.map((c) => (
-            <li key={c.id} className="flex">
-              {/* De proefversie gebruikt routes achter een #, dus een gewoon anker zou de route wijzigen: zelf scrollen. */}
+      <p className="m-0 -mt-3 text-lg">Hier lees je wat elke cursus en les inhoudt.</p>
+      <nav aria-label="Op deze pagina" className={`${kaart} !py-3`}>
+        <ul className="m-0 flex list-none flex-col divide-y divide-roze p-0">
+          {cursussen.map((c) => (
+            <li key={c.id}>
               <a
                 href={`#${c.id}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth" });
+                  const rustig = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                  document.getElementById(c.id)?.scrollIntoView({ behavior: rustig ? "auto" : "smooth" });
                 }}
-                className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl border-[1.5px] sm:rounded-full border-aubergine bg-creme px-5 py-2 font-semibold text-aubergine no-underline transition-colors hover:bg-aubergine hover:text-white sm:w-auto sm:justify-start"
+                className="group flex min-h-[56px] items-center justify-between gap-3 py-2 text-aubergine no-underline"
               >
-                <span>{c.titel}</span>
+                <span className="flex flex-col">
+                  <span className="font-bold group-hover:underline">{c.titel}</span>
+                  <span className="text-[0.9375rem] text-gedempt">{c.opzet}</span>
+                </span>
                 <span aria-hidden="true">↓</span>
               </a>
             </li>
@@ -60,7 +69,7 @@ const Cursussen = () => {
         </ul>
       </nav>
 
-      {ZICHTBAAR.map((c) => (
+      {cursussen.map((c) => (
         <section key={c.id} id={c.id} className={`${kaart} flex scroll-mt-4 flex-col gap-3`} aria-labelledby={`${c.id}-kop`}>
           <div className="flex flex-col gap-1">
             <h2 id={`${c.id}-kop`} className="kop-h2">{c.titel}</h2>

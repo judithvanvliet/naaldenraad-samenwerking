@@ -25,6 +25,7 @@ const Cursussen = lazy(() => import("./pages/Cursussen"));
 const PROEF = import.meta.env.VITE_PROEF === "true";
 const Router = PROEF ? HashRouter : BrowserRouter;
 const ProefBalk = PROEF ? lazy(() => import("./proef/Balk")) : null;
+const SiteLessen = PROEF ? lazy(() => import("./proef/SiteLessen")) : null;
 
 const App = () => (
   <Router>
@@ -44,6 +45,7 @@ const App = () => (
         <Route path="/boeken" element={<Boeken />} />
         <Route path="/boeken/betalen/:id" element={<Betalen />} />
         <Route path="/mijn/:code" element={<MijnLessen />} />
+        {SiteLessen && <Route path="/site-lessen" element={<SiteLessen />} />}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

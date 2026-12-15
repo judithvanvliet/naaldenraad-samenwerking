@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import Kader, { kaart, knopPrimair, knopSecundair } from "@/components/boeken/Kader";
 import Agenda from "@/components/boeken/Agenda";
 import {
+  agendaItems,
   BoekFout,
   dagEnTijd,
   datum,
@@ -179,7 +180,9 @@ const MijnLessen = () => {
                         <p className="m-0 font-semibold">Kies de les waar je naartoe wilt.</p>
                         <Agenda
                           plat
-                          lessen={aanbod.agenda.filter(
+                          items={agendaItems({
+                            cursussen: [],
+                            agenda: aanbod.agenda.filter(
                             (l) =>
                               l.status === "gepland" &&
                               l.vrij > 0 &&
@@ -187,10 +190,11 @@ const MijnLessen = () => {
                               l.doelgroep === b.doelgroep &&
                               // Met een strip naar elke les waar de kaart voor geldt, een losse les naar een les met dezelfde prijs.
                               (b.betaalwijze === "strip" ? l.strip_geldig : l.prijs_cent === b.prijs_cent),
-                          )}
+                            ),
+                          })}
                           leeg="Er is nu geen andere les met een vrije plek."
-                          actie={(les) => (
-                            <button type="button" disabled={bezig} onClick={() => bevestigVerzetten(b, les.id, `${les.les}, ${dagEnTijd(les.begint_op)}`)} className={knopSecundair}>
+                          actie={(item) => (
+                            <button type="button" disabled={bezig} onClick={() => bevestigVerzetten(b, item.id, `${item.naam}, ${dagEnTijd(item.begint_op)}`)} className={knopSecundair}>
                               Hierheen
                             </button>
                           )}

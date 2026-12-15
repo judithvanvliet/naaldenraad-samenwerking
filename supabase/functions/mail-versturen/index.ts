@@ -1,4 +1,5 @@
-// Edge Function "mail-versturen": Judith antwoordt vanuit het beheer op een gesprek, als platte tekst.
+// Edge Function "mail-versturen": Judith antwoordt vanuit het beheer op een gesprek, of mailt de deelnemers van een les
+// (bijvoorbeeld na het verplaatsen). Altijd platte tekst.
 // De database controleert beheerder, tekst en verzendrem en geeft ontvanger en kopregels; de ontvanger komt dus
 // nooit uit de browser. Verzenden via SMTP van de mailbox bij Mijndomein (465), daarna een kopie in de map met
 // verzonden berichten, zodat webmail en telefoon hetzelfde laten zien. Geen bijlagen, geen cc of bcc.
@@ -31,51 +32,58 @@ Deno.serve(async (req) => {
   if (!cfg) return antwoord(503, { ok: false, code: "geen_mailbox", fout: "De mailbox is nog niet gekoppeld." }, origin);
 
   const b = await leesJsonObject(req, MAX_BODY);
-  const gesprek = typeof b?.gesprek === "string" && UUID_RE.test(b.gesprek) ? b.gesprek : null;
+  const uuid = (v: unknown) => (typeof v === "string" && UUID_RE.test(v) ? v : null);
+  const gesprek = uuid(b?.gesprek);
+  const les = uuid(b?.lesmoment);
   const tekst = typeof b?.tekst === "string" ? b.tekst.replace(/\r\n?/g, "\n").trim() : "";
-  if (!gesprek || !tekst) return antwoord(400, { ok: false, fout: "Schrijf eerst een antwoord." }, origin);
+  // Precies één doel: een antwoord in een gesprek, of een bericht aan de deelnemers van een les.
+  if (!tekst || !gesprek === !les) return antwoord(400, { ok: false, fout: "Schrijf eerst een bericht." }, origin);
 
   // Klaarzetten met de rechten van de beheerder: hier zitten de controle en de verzendrem.
-  const klaar = await beheer.rpc("beheer_mail_klaarzetten", { p_gesprek: gesprek, p_tekst: tekst });
+  const klaar = gesprek
+    ? await beheer.rpc("beheer_mail_klaarzetten", { p_gesprek: gesprek, p_tekst: tekst })
+    : await beheer.rpc("beheer_les_mail_klaarzetten", { p_lesmoment: les, p_tekst: tekst });
   if (klaar.error) {
     const f = klaar.error;
     return f.code === "P0001" && f.message
       ? antwoord(400, { ok: false, code: f.details, fout: f.message }, origin)
       : antwoord(500, { ok: false, fout: MELDING }, origin);
   }
-  const k = klaar.data as { aan: string; onderwerp: string; in_reply_to: string | null; references: string | null };
+  const k = klaar.data as { aan: string | string[]; onderwerp: string; in_reply_to?: string | null; references?: string | null };
   const domein = cfg.gebruiker.split("@")[1];
-  const messageId = `<${crypto.randomUUID()}@${domein}>`;
-  const datum = new Date();
-  const mail = {
+  // Elke deelnemer krijgt een eigen mail, zodat niemand de adressen van de anderen ziet.
+  const mails = [k.aan].flat().map((aan) => ({
     from: { name: cfg.naam, address: cfg.gebruiker },
-    to: k.aan,
+    to: aan,
     subject: veiligeKopregel(k.onderwerp),
     text: tekst,
-    messageId,
-    date: datum,
+    messageId: `<${crypto.randomUUID()}@${domein}>`,
+    date: new Date(),
     ...(k.in_reply_to ? { inReplyTo: k.in_reply_to } : {}),
     ...(k.references ? { references: k.references } : {}),
-  };
+  }));
 
-  try {
-    const smtp = nodemailer.createTransport({
-      host: cfg.host,
-      port: cfg.smtpPoort,
-      secure: cfg.tls,
-      ignoreTLS: !cfg.tls,
-      auth: { user: cfg.gebruiker, pass: cfg.wachtwoord },
-    });
-    await smtp.sendMail(mail);
-  } catch {
-    console.error("mail-versturen: smtp");
-    return antwoord(502, { ok: false, code: "smtp", fout: MELDING }, origin);
+  const verstuurd: typeof mails = [];
+  const smtp = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.smtpPoort,
+    secure: cfg.tls,
+    ignoreTLS: !cfg.tls,
+    auth: { user: cfg.gebruiker, pass: cfg.wachtwoord },
+  });
+  for (const mail of mails) {
+    try {
+      await smtp.sendMail(mail);
+      verstuurd.push(mail);
+    } catch {
+      console.error("mail-versturen: smtp");
+    }
   }
+  if (verstuurd.length === 0) return antwoord(502, { ok: false, code: "smtp", fout: MELDING }, origin);
 
-  // Vanaf hier is de mail verstuurd. Lukt de kopie of het vastleggen niet, dan melden we dat, maar niet als fout.
+  // Vanaf hier is er mail verstuurd. Lukt de kopie of het vastleggen niet, dan melden we dat, maar niet als fout.
   let kopie = true;
   try {
-    const ruw: Uint8Array = await new MailComposer(mail).compile().build();
     const imap = new ImapFlow({
       host: cfg.host,
       port: cfg.imapPoort,
@@ -91,7 +99,10 @@ Deno.serve(async (req) => {
       await imap.mailboxCreate("Sent");
       verzonden = "Sent";
     }
-    await imap.append(verzonden, ruw, ["\\Seen"], datum);
+    for (const mail of verstuurd) {
+      const ruw: Uint8Array = await new MailComposer(mail).compile().build();
+      await imap.append(verzonden, ruw, ["\\Seen"], mail.date);
+    }
     await imap.logout();
   } catch {
     kopie = false;
@@ -103,19 +114,19 @@ Deno.serve(async (req) => {
     p_map: null,
     p_uidvalidity: null,
     p_laatste_uid: null,
-    p_berichten: [{
-      message_id: messageId,
-      in_reply_to: k.in_reply_to,
+    p_berichten: verstuurd.map((mail) => ({
+      message_id: mail.messageId,
+      in_reply_to: k.in_reply_to ?? null,
       references: (k.references ?? "").split(" ").filter(Boolean),
       richting: "uit",
       van: cfg.gebruiker,
-      aan: k.aan,
+      aan: mail.to,
       onderwerp: mail.subject,
-      datum: datum.toISOString(),
+      datum: mail.date.toISOString(),
       tekst,
       heeft_bijlage: false,
-    }],
+    })),
   });
   if (vast.error) console.error("mail-versturen: vastleggen");
-  return antwoord(200, { ok: true, kopie, vastgelegd: !vast.error }, origin);
+  return antwoord(200, { ok: true, kopie, vastgelegd: !vast.error, verstuurd: verstuurd.length, mislukt: mails.length - verstuurd.length }, origin);
 });
