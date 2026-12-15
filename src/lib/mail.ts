@@ -1,6 +1,5 @@
 // Mail in het beheer: gesprekken lezen uit de database, nieuwe mail ophalen en antwoorden via de Edge Functions.
-// De mailbox zelf staat bij Mijndomein; hier staat alleen mail van en aan bekende adressen (klanten, aanmeldingen,
-// accounts). Plan: kluis, 2026-12-06 Plan mailprogramma in het beheer.
+// De mailbox zelf staat bij Mijndomein; hier staat alleen mail van en aan mensen met een account. Plan: kluis, 2026-12-06 Plan mailprogramma in het beheer.
 import { supabase } from "@/integrations/supabase/client";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 

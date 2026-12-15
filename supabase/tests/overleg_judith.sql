@@ -20,6 +20,12 @@ begin
   raise exception 'MISLUKT: % (geen fout)', wat;
 end $$;
 
+-- Boeken kan alleen met een account (migratie 20261216000100): geef iedereen die hier boekt er een.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', adres, now(),
+         '{"voornaam":"Test","achternaam":"Proef","telefoon":"0612345678","privacy_versie":"test"}'
+  from unnest(array['oj-ans@example.test', 'oj-bep@example.test', 'oj-cor@example.test', 'oj-dia@example.test', 'oj-eef@example.test', 'oj-fie@example.test', 'oj-gea@example.test', 'oj-hes@example.test']) adres;
+
 update public.boek_instellingen set proefmodus = false;
 update public.kortingsacties set aan = false, tot = null;
 insert into auth.users (id, email, email_confirmed_at) values
@@ -138,6 +144,10 @@ select public.mail_verwerk(null, null, null, (select jsonb_agg(jsonb_build_objec
 set local role authenticated;
 select pg_temp.faalt($q$select public.beheer_les_mail_klaarzetten('00000000-0000-0000-0000-0000000ad003', 'Hoi')$q$, 'mail_rem', 'de mails van deze keer tellen mee in de verzendrem');
 
+reset role;
+-- Hes zegt daarna het account op. De klant en de betaalde lessen blijven, en het beheer toont die als klant zonder account.
+delete from auth.users where email = 'oj-hes@example.test';
+set local role authenticated;
 -- Afzenders en klantkaart
 select pg_temp.verwacht(exists (select 1 from jsonb_array_elements(public.beheer_mail_afzenders()) a where a ->> 'email' = 'oj-hes@example.test' and a ->> 'soort' = 'cursist' and a ->> 'naam' = 'Hes'), 'de afzender is herkend als cursist');
 select pg_temp.verwacht(jsonb_array_length(public.beheer_klantkaart(' OJ-Hes@example.test ') -> 'lessen') = 2 and not (public.beheer_klantkaart('oj-hes@example.test') ->> 'account')::boolean,

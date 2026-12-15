@@ -1,18 +1,21 @@
 // Edge Function "betaling-starten": een les, cursus of strippenkaart boeken en de betaling bij Mollie starten.
-// Volgorde: CORS → methode/omvang → honeypot → validatie → Turnstile (server-side) → boeken in de database
+// Volgorde: CORS → methode/omvang → honeypot → validatie → inlog (boeken kan alleen met een
+// bevestigd account, besluit 15-12) → Turnstile (server-side) → boeken in de database
 // (plek vasthouden en betaling aanmaken in één transactie, met de grens van drie openstaande betalingen)
 // → betaling aanmaken bij Mollie → Mollie-id en betaallink vastleggen → betaallink terug naar de bezoeker.
-// Het bedrag komt altijd uit de database, nooit uit de browser. Geen IP-adressen. Logs alleen met foutcodes.
+// Het bedrag komt altijd uit de database en het e-mailadres uit het account, nooit uit de browser. Geen IP-adressen. Logs alleen met foutcodes.
 // Leidraad: docs/2026-12-02-architectuurbesluit.md en docs/2026-12-02-bouwplan-mollie.md (stap 2).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { antwoord, controleerTurnstile, corsHeaders, leesJsonObject, toegestaneOrigin } from "../_gedeeld/http.ts";
 import { betaalVerzoekBody, leesMollieConfig, maakMollieBetaling } from "../_gedeeld/mollie.ts";
-import { isBot, leesStartInvoer, RPC_VOOR } from "./invoer.ts";
+import { accountAdres, isBot, leesInlogtoken, leesStartInvoer, RPC_VOOR } from "./invoer.ts";
 
 const MAX_BODY = 4096;
 
 const MELDING = {
-  invoer: "Controleer je voornaam en e-mailadres en probeer het opnieuw.",
+  invoer: "Controleer je voornaam en probeer het opnieuw.",
+  niet_ingelogd: "Om te boeken heb je een account nodig. Log in of maak een account aan.",
+  account_niet_bevestigd: "Bevestig eerst je e-mailadres met de link in de mail die we je stuurden.",
   mens: "We konden niet controleren of je een mens bent. Vernieuw de pagina en probeer het opnieuw.",
   algemeen: "Het boeken lukte nu niet. Probeer het over een paar minuten nog eens.",
   betalen: "Betalen lukt op dit moment niet. Je plek is weer vrijgegeven. Probeer het over een paar minuten nog eens.",
@@ -48,15 +51,22 @@ Deno.serve(async (req) => {
     return antwoord(500, { ok: false, fout: MELDING.algemeen }, origin);
   }
 
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // Wie boekt: de auth-server controleert het token. De publieke sleutel of een verlopen inlog levert geen gebruiker op.
+  const inlog = leesInlogtoken(req.headers.get("Authorization"));
+  const account = accountAdres(inlog ? (await db.auth.getUser(inlog)).data.user : null);
+  if ("code" in account) {
+    return antwoord(401, { ok: false, code: account.code, fout: MELDING[account.code as "niet_ingelogd" | "account_niet_bevestigd"] }, origin);
+  }
+
   if (!(await controleerTurnstile(invoer.token, geheim))) {
     return antwoord(400, { ok: false, fout: MELDING.mens }, origin);
   }
 
-  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-
   // Boeken: plek vasthouden (of kaart klaarzetten) en een openstaande betaling aanmaken.
   const { functie, param } = RPC_VOOR[invoer.soort];
-  const args: Record<string, string> = { [param]: invoer.id, p_voornaam: invoer.voornaam, p_email: invoer.email };
+  const args: Record<string, string> = { [param]: invoer.id, p_voornaam: invoer.voornaam, p_email: account.email };
   if (invoer.code) args.p_code = invoer.code; // alleen bij een losse les; de database rekent de korting
   const geboekt = await db.rpc(functie, args);
   if (geboekt.error) {

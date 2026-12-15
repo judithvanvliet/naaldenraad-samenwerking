@@ -62,7 +62,7 @@ const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
     if (!u.ok) return setFout(u.fout);
     const delen = [u.opgeslagen ? `${meervoud(u.opgeslagen, "nieuw bericht", "nieuwe berichten")} opgehaald.` : "Geen nieuwe mail."];
     if (u.overgeslagen) {
-      delen.push(`${meervoud(u.overgeslagen, "mail", "mails")} van onbekende adressen ${u.overgeslagen === 1 ? "staat" : "staan"} alleen in je gewone mailbox.`);
+      delen.push(`${meervoud(u.overgeslagen, "mail", "mails")} van mensen zonder account ${u.overgeslagen === 1 ? "staat" : "staan"} alleen in je gewone mailbox.`);
     }
     if (u.meer) delen.push("Er is nog meer: klik nog een keer.");
     setMelding(delen.join(" "));

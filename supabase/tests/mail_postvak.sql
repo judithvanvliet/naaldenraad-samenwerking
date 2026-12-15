@@ -42,10 +42,14 @@ delete from privaat.mail_stand;
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-00000000aa11', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'mail.ouder@example.com', now(), '{"voornaam":"Olga","achternaam":"Proef","telefoon":"06 1234 5678","privacy_versie":"test"}'),
+  ('a0000000-0000-4000-8000-00000000aa12', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'mail.klant@example.com', now(), '{"voornaam":"Karel","achternaam":"Proef","telefoon":"06 1234 5678","privacy_versie":"test"}'),
+  ('a0000000-0000-4000-8000-00000000aa13', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'mail.schrijver@example.com', now(), '{"voornaam":"Ina","achternaam":"Proef","telefoon":"06 1234 5678","privacy_versie":"test"}'),
   ('d0000000-0000-4000-8000-00000000dd44', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'mail.beheer@example.com', now(), '{}');
 insert into public.beheerders (email) values ('mail.beheer@example.com');
-insert into public.klanten (voornaam, email) values ('Karel', 'mail.klant@example.com');
+insert into public.klanten (voornaam, email) values ('Karel', 'mail.klant@example.com'), ('Oud', 'mail.zonder@example.com');
 insert into public.aanmeldingen (voornaam, email, interesses, toestemming_versie) values ('Ina', 'mail.inschrijver@example.com', '{}', 'test');
 
 -- ---------------------------------------------------------------------------------------------
@@ -59,6 +63,11 @@ select pg_temp.verwacht(
   ) = '{"opgeslagen": 2, "overgeslagen": 1, "dubbel": 0}'::jsonb,
   'twee bekende afzenders opgeslagen, de leverancier overgeslagen');
 select pg_temp.verwacht((select count(*) from public.mail_berichten where van = 'leverancier@example.com') = 0, 'van een onbekend adres staat niets in de database');
+-- Alleen mensen met een account (migratie 20261216000100): een klant of aanmelder zonder account telt niet.
+select pg_temp.verwacht(not privaat.mail_bekend('mail.zonder@example.com'), 'een klant zonder account komt niet in het beheer');
+select pg_temp.verwacht(not privaat.mail_bekend('mail.inschrijver@example.com'), 'een aanmelder zonder account komt niet in het beheer');
+select pg_temp.verwacht(not privaat.mail_bekend('mail.beheer@example.com'), 'een beheerder zonder profiel telt niet als klant');
+select pg_temp.verwacht(privaat.mail_bekend(' Mail.Ouder@example.com '), 'een account telt, ook met hoofdletters');
 select pg_temp.verwacht((select email from public.mail_gesprekken where onderwerp = 'Vraag over de les') = 'mail.klant@example.com', 'adres in kleine letters');
 select pg_temp.verwacht((select laatste_uid from privaat.mail_stand where map = 'INBOX') = 3, 'stand van de map bijgewerkt');
 
@@ -120,7 +129,7 @@ select public.mail_verwerk('INBOX', 8, 2, jsonb_build_array(
 select pg_temp.verwacht((select not afgehandeld and ongelezen = 1 from public.mail_gesprekken where id = (select id from t where naam = 'klant')), 'nieuw bericht opent het gesprek weer');
 
 -- Verzendrem: na acht verstuurde mails in vijf minuten stopt het.
-select public.mail_verwerk(null, null, null, (select jsonb_agg(pg_temp.bericht('<r' || i || '@x>', 'uit', 'info@naaldenraad.test', 'mail.inschrijver@example.com', 'Rem', 'tekst')) from generate_series(1, 8) i));
+select public.mail_verwerk(null, null, null, (select jsonb_agg(pg_temp.bericht('<r' || i || '@x>', 'uit', 'info@naaldenraad.test', 'mail.schrijver@example.com', 'Rem', 'tekst')) from generate_series(1, 8) i));
 select pg_temp.als('d0000000-0000-4000-8000-00000000dd44');
 select pg_temp.faalt($$select public.beheer_mail_klaarzetten((select id from t where naam = 'klant'), 'nog een')$$, 'mail_rem', 'verzendrem na acht mails in vijf minuten');
 reset role;

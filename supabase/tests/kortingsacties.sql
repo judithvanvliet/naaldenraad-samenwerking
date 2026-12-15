@@ -30,6 +30,12 @@ create or replace function pg_temp.los(les uuid, naam text, adres text, code tex
 create or replace function pg_temp.kaart(soort uuid, naam text, adres text) returns uuid language sql as
   $f$ select (public.koop_strippenkaart(soort, naam, adres) ->> 'betaling_id')::uuid $f$;
 
+-- Boeken kan alleen met een account (migratie 20261216000100): geef iedereen die hier boekt er een.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', adres, now(),
+         '{"voornaam":"Test","achternaam":"Proef","telefoon":"0612345678","privacy_versie":"test"}'
+  from unnest(array['ans@example.test', 'bo@example.test', 'cas@example.test', 'dien@example.test', 'eef@example.test', 'fee@example.test', 'gijs@example.test', 'hen@example.test', 'ivo@example.test', 'jet@example.test', 'kim@example.test', 'x@example.test']) adres;
+
 update public.boek_instellingen set proefmodus = false;
 update public.kortingsacties set aan = false, tot = null;
 

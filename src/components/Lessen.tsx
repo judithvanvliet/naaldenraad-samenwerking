@@ -91,8 +91,8 @@ const Lessen = () => {
             <div className="flex flex-col gap-1">
               <h3 className="m-0 text-[1.1875rem] font-bold text-aubergine">Kies je les in de agenda</h3>
               <p className="m-0 text-gedempt">
-                Je ziet per les hoeveel plekken er vrij zijn en je betaalt meteen online. Met een account vind je je lessen en
-                facturen terug op één plek.
+                Je ziet per les hoeveel plekken er vrij zijn en je betaalt meteen online. Boeken doe je met een
+                account. Daarin vind je je lessen en facturen terug.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap justify-center gap-3">

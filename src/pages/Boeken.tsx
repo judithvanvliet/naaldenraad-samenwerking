@@ -76,11 +76,45 @@ const EigenActies = ({ acties, doel }: { acties: Acties | undefined; doel: Actie
   </>
 );
 
-/** Wie is ingelogd: de boeking komt dan op het e-mailadres van het account, zodat hij in Mijn account staat. */
-type Ingelogd = { voornaam: string; email: string };
+/** Wie is ingelogd: de boeking komt op het e-mailadres van het account, zodat hij in Mijn account staat. */
+type Ingelogd = { voornaam: string; email: string; inlog: string };
+
+/** Boeken kan alleen met een account (besluit John 15-12). Na het inloggen komt iemand terug bij wat er gekozen was. */
+const AccountNodig = ({ keuze, beheerder, onSluit }: { keuze: BetaalKeuze; beheerder: boolean; onSluit: () => void }) => {
+  const terug =
+    keuze.soort === "les" ? `/boeken?les=${keuze.les.id}` : keuze.soort === "cursus" ? `/boeken?deel=cursus&cursus=${keuze.cursus.id}` : "/boeken?deel=kaart";
+  return (
+    <section className={`${kaart} flex flex-col gap-4 border-2 border-magenta`} aria-labelledby="account-nodig-kop">
+      <h2 id="account-nodig-kop" className="kop-h2">{beheerder ? "Boeken met een eigen account" : "Log in om te boeken"}</h2>
+      <p className="m-0">
+        {keuze.soort === "les" ? (
+          <><strong>{keuze.les.les}</strong>, {dagEnTijd(keuze.les.begint_op)}.</>
+        ) : keuze.soort === "cursus" ? (
+          <><strong>{keuze.cursus.naam}</strong>, {keuze.cursus.lessen.length} lessen vanaf {dagEnTijd(keuze.cursus.lessen[0])}.</>
+        ) : (
+          <><strong>{keuze.kaart.naam}</strong>, {euro(keuze.kaart.prijs_cent)}.</>
+        )}
+      </p>
+      <p className="m-0">
+        {beheerder
+          ? "Je bent nu ingelogd op het beheer. Log daar uit en maak een gewoon account aan als je zelf een les wilt boeken."
+          : "Boeken doe je met een account. Daarin vind je je lessen, je strippen en je facturen terug, en je kunt een les zelf verzetten of afzeggen."}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {!beheerder && (
+          <>
+            <Link to={`/inloggen?na=${encodeURIComponent(terug)}`} className={knopPrimair}>Inloggen</Link>
+            <Link to={`/registreren?na=${encodeURIComponent(terug)}`} className={knopSecundair}>Account aanmaken</Link>
+          </>
+        )}
+        <button type="button" onClick={onSluit} className={knopSecundair}>Terug</button>
+      </div>
+    </section>
+  );
+};
 
 /**
- * Naam en e-mailadres vragen, daarna door naar Mollie.
+ * Naam bevestigen, daarna door naar Mollie.
  * In proefmodus (alleen lokaal) gaat het via de oude route naar het nagebootste betaalscherm.
  */
 const Afrekenen = ({
@@ -92,13 +126,12 @@ const Afrekenen = ({
 }: {
   keuze: BetaalKeuze;
   proefmodus: boolean;
-  ingelogd: Ingelogd | null;
+  ingelogd: Ingelogd;
   acties: Acties | undefined;
   onSluit: () => void;
 }) => {
   const navigeer = useNavigate();
-  const [voornaam, setVoornaam] = useState(ingelogd?.voornaam ?? "");
-  const [email, setEmail] = useState(ingelogd?.email ?? "");
+  const [voornaam, setVoornaam] = useState(ingelogd.voornaam);
   const [honing, setHoning] = useState("");
   const [kortingscode, setKortingscode] = useState("");
   const [token, setToken] = useState<string | null>(null);
@@ -112,9 +145,8 @@ const Afrekenen = ({
   const verstuur = async (e: FormEvent) => {
     e.preventDefault();
     const naam = voornaam.trim();
-    const adres = email.trim().toLowerCase();
+    const adres = ingelogd.email;
     if (!naam) return setFout("Vul je voornaam in.");
-    if (!EMAIL_RE.test(adres)) return setFout("Vul een geldig e-mailadres in.");
     const code = keuze.soort === "les" ? kortingscode.replace(/[\s-]/g, "").toUpperCase() : "";
     if (code && !/^[A-Z0-9]{1,20}$/.test(code)) return setFout("Deze kortingscode klopt niet. Kijk of je hem goed hebt overgenomen.");
     if (!proefmodus && !token) return setFout("We controleren nog even of je geen robot bent. Probeer het zo nog eens.");
@@ -124,7 +156,7 @@ const Afrekenen = ({
       try {
         const soort = keuze.soort === "les" ? "losse_les" : keuze.soort === "cursus" ? "cursus" : "strippenkaart";
         const id = keuze.soort === "les" ? keuze.les.id : keuze.soort === "cursus" ? keuze.cursus.id : keuze.kaart.id;
-        const { checkout_url } = await startBetaling({ soort, id, voornaam: naam, email: adres, token: token!, website: honing, ...(code ? { code } : {}) });
+        const { checkout_url } = await startBetaling(ingelogd.inlog, { soort, id, voornaam: naam, token: token!, website: honing, ...(code ? { code } : {}) });
         // Naar Mollie. Na het betalen stuurt Mollie de bezoeker terug naar /boeken/betalen/<id>.
         window.location.assign(checkout_url);
       } catch (err) {
@@ -191,22 +223,13 @@ const Afrekenen = ({
           id="boek-mail"
           type="email"
           autoComplete="email"
-          maxLength={254}
-          value={email}
-          readOnly={!!ingelogd}
+          value={ingelogd.email}
+          readOnly
           aria-describedby="boek-mail-uitleg"
-          onChange={(e) => setEmail(e.target.value)}
-          className={ingelogd ? "invoer bg-creme text-gedempt" : "invoer"}
+          className="invoer bg-creme text-gedempt"
         />
         <span id="boek-mail-uitleg" className="text-[0.9375rem] text-gedempt">
-          {ingelogd ? (
-            "Je bent ingelogd. De boeking en de factuur komen in je account te staan."
-          ) : (
-            <>
-              Op dit adres staan straks je lessen en je strippen. Heb je een account? <Link to="/inloggen?na=/boeken">Log dan eerst in</Link>,
-              dan vind je je lessen en facturen daar terug.
-            </>
-          )}
+          Je bent ingelogd. De boeking en de factuur komen in je account te staan.
         </span>
       </div>
       {keuze.soort === "les" && (
@@ -260,17 +283,20 @@ const Boeken = () => {
   const [mijn, setMijn] = useState<Overzicht | null>(null);
   const [code, setCode] = useState(() => onthoudenCode());
   const sessie = useSessie();
-  const [ingelogd, setIngelogd] = useState<Ingelogd | null>(null);
+  // undefined: we weten nog niet of er iemand is ingelogd. null: niet ingelogd, of een beheerder zonder eigen account.
+  const [ingelogd, setIngelogd] = useState<Ingelogd | null | undefined>(undefined);
 
   // Ingelogd: naam en adres alvast invullen, en de strippen van het account tonen ook als de link uit de mail
   // niet op dit apparaat is geopend.
   useEffect(() => {
-    // De beheerder in de proefversie heeft geen e-mailadres; die vult hier net als een gast een naam en adres in.
+    if (sessie === undefined) return;
+    // De beheerder in de proefversie heeft geen e-mailadres.
     if (!sessie?.user.email || !EMAIL_RE.test(sessie.user.email)) return setIngelogd(null);
     let actief = true;
     const email = sessie.user.email.toLowerCase();
     supabase.from("profielen").select("voornaam").eq("id", sessie.user.id).maybeSingle().then(({ data }) => {
-      if (actief) setIngelogd({ voornaam: (data as { voornaam: string } | null)?.voornaam ?? "", email });
+      // Zonder profiel is het een beheerder: die heeft geen klantaccount en kan niet boeken.
+      if (actief) setIngelogd(data ? { voornaam: (data as { voornaam: string }).voornaam, email, inlog: sessie.access_token } : null);
     });
     haalEnKoppelAccount(sessie.access_token)
       .then(() => {
@@ -412,9 +438,13 @@ const Boeken = () => {
           }}
         />
       )}
-      {keuze && keuze.soort !== "kinderen" && (
+      {keuze && keuze.soort !== "kinderen" && ingelogd === undefined && <p className={`${kaart} m-0`}>Laden…</p>}
+      {keuze && keuze.soort !== "kinderen" && ingelogd === null && (
+        <AccountNodig keuze={keuze} beheerder={!!sessie} onSluit={() => setKeuze(null)} />
+      )}
+      {keuze && keuze.soort !== "kinderen" && ingelogd && (
         <Afrekenen
-          key={ingelogd?.email ?? "gast"}
+          key={ingelogd.email}
           keuze={keuze}
           proefmodus={aanbod?.proefmodus ?? false}
           ingelogd={ingelogd}

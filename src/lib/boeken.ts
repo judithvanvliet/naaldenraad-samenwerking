@@ -283,13 +283,13 @@ export type BetaalSoort = "losse_les" | "strippenkaart" | "cursus";
 /**
  * Boeken en meteen een betaling bij Mollie aanmaken, via de Edge Function betaling-starten.
  * Het bedrag bepaalt de server; de browser stuurt alleen wat er gekozen is.
+ * Boeken kan alleen met een account: `inlog` is het token van de sessie, en het e-mailadres haalt de server uit het account.
  * Elke fout komt terug als BoekFout met een zin voor de bezoeker.
  */
-export async function startBetaling(invoer: {
+export async function startBetaling(inlog: string, invoer: {
   soort: BetaalSoort;
   id: string;
   voornaam: string;
-  email: string;
   token: string;
   website: string;
   /** Kortingscode, alleen bij een losse les. */
@@ -299,7 +299,7 @@ export async function startBetaling(invoer: {
   try {
     res = await fetch(BETALING_START_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${inlog}` },
       body: JSON.stringify(invoer),
     });
   } catch {

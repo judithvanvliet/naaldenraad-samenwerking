@@ -325,6 +325,10 @@ function klantVoor(voornaam: unknown, email: unknown): Klant {
   const adres = String(email ?? "").trim().toLowerCase();
   if (naam.length < 1 || naam.length > 60) fout("naam_ongeldig", "Vul je voornaam in.");
   if (adres.length < 5 || adres.length > 254 || !/^.+@.+\..+$/.test(adres)) fout("email_ongeldig", "Vul een geldig e-mailadres in.");
+  // Zoals migratie 20261216000100: boeken kan alleen met een bevestigd account.
+  if (!staat.gebruikers.some((g) => g.email === adres && g.bevestigd && staat.profielen.some((p) => p.id === g.id))) {
+    fout("account_nodig", "Om te boeken heb je een account nodig. Log in of maak een account aan.");
+  }
   let k = staat.klanten.find((x) => x.email === adres);
   if (!k) {
     k = { id: nieuwId(), voornaam: naam, email: adres, toegangscode: nieuwId() };

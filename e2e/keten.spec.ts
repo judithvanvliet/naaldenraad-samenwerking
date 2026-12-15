@@ -72,6 +72,26 @@ test("account zonder boeking ziet een leeg overzicht", async ({ page }) => {
   await expect(page.getByText("Je hebt nog niets betaald.")).toBeVisible();
 });
 
+test("zonder account start er geen betaling, ook niet buiten het scherm om", async ({ page }) => {
+  const les = sql("select m.id from public.lesmomenten m join public.lessoorten s on s.id = m.lessoort_id where s.prijs_cent > 0 and m.cursus_id is null and m.status = 'gepland' and m.begint_op > now() limit 1");
+  const start = (kop: Record<string, string>) =>
+    fetch(`${stack.API_URL}/functions/v1/betaling-starten`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost:8092", apikey: stack.ANON_KEY, ...kop },
+      body: JSON.stringify({ soort: "losse_les", id: les, voornaam: "Gast", email: klant.email, token: "XXXX.DUMMY.TOKEN.XXXX", website: "" }),
+    });
+  for (const kop of [{}, { Authorization: `Bearer ${stack.ANON_KEY}` }, { Authorization: "Bearer verzonnen.verzonnen.verzonnen" }] as Record<string, string>[]) {
+    const res = await start(kop);
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { code: string }).code).toBe("niet_ingelogd");
+  }
+  expect(sql(`select count(*) from public.klanten where email = '${klant.email}'`)).toBe("0");
+
+  await page.goto("/boeken?deel=kaart");
+  await page.getByRole("button", { name: "Kopen", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Log in om te boeken" })).toBeVisible();
+});
+
 test("ingelogd een les boeken, betalen via Mollie en terugzien in het account met factuur", async ({ page }) => {
   await logIn(page, "/boeken");
   // De kalender begint bij de eerste les; blader naar een les die je los kunt boeken.

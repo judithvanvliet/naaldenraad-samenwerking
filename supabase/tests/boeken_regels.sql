@@ -35,6 +35,12 @@ create function pg_temp.server_koop_strippenkaart(a uuid, b text, c text) return
 create function pg_temp.server_boek_cursus(a uuid, b text, c text) returns jsonb language sql security definer as
   $f$ select public.boek_cursus(a, b, c) $f$;
 
+-- Boeken kan alleen met een account (migratie 20261216000100): geef iedereen die hier boekt er een.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', adres, now(),
+         '{"voornaam":"Test","achternaam":"Proef","telefoon":"0612345678","privacy_versie":"test"}'
+  from unnest(array['anna@example.test', 'bas@example.test', 'cor@example.test', 'dia@example.test', 'eva@example.test', 'fem@example.test', 'hans@example.test', 'ina@example.test', 'jan@example.test', 'kas@example.test', 'kim@example.test', 'lot@example.test', 'mo@example.test', 'nel@example.test', 'oda@example.test', 'pim@example.test', 'ria@example.test', 'x@example.test']) adres;
+
 -- Eigen testaanbod, los van de proefgegevens.
 update public.boek_instellingen set proefmodus = true, betaaltermijn_minuten = 15, afzegtermijn_uren = 24;
 insert into public.lessoorten (id, naam, doelgroep, strip_geldig, prijs_cent, max_deelnemers) values
