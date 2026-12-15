@@ -1018,7 +1018,7 @@ function klantkaart(uid: string | null, invoer: unknown) {
     ? [{ naam: "Strippenkaart 5 lessen", saldo: 4, strippen_totaal: 5, geldig_tot: new Date(nu + 300 * DAG_MS).toISOString() }]
     : [];
   return {
-    email, naam: p ? `${p.voornaam} ${p.achternaam}` : afzender(email).naam, telefoon: p?.telefoon ?? null, account: !!p,
+    email, naam: p ? `${p.voornaam} ${p.achternaam}` : afzender(email).naam, telefoon: p?.telefoon ?? null, account: !!p || email in VOORBEELDEN,
     kinderen: staat.kinderen.filter((c) => c.ouder_id === g?.id).map((c) => c.voornaam),
     aangemeld_op: email === "lotte.voorbeeld" ? nl(2026, 12, 1, 12) : null, interesses: email === "lotte.voorbeeld" ? ["Werken aan je eigen project"] : [],
     kaarten: [

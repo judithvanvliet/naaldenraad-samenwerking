@@ -247,7 +247,7 @@ const Overzicht = () => {
 const BLOKKEN = [
   { id: "rooster", titel: "Rooster en deelnemers", uitleg: "Kalender per maand, wie er komt en een les toevoegen of verplaatsen." },
   { id: "cursussen", titel: "Cursussen", uitleg: "Naam, prijs, plekken en de beschrijvingen op de site aanpassen." },
-  { id: "mail", titel: "Mail", uitleg: "Mail van cursisten en vragen via de site lezen en beantwoorden." },
+  { id: "mail", titel: "Mail", uitleg: "Mail van mensen met een account lezen en beantwoorden." },
   { id: "acties", titel: "Kortingsacties", uitleg: "Openingsacties aan- en uitzetten en zelf een nieuwe actie maken." },
   { id: "lessen", titel: "Lessen op de site", uitleg: "De lesblokken onder Wat je kunt verwachten." },
   { id: "fotos", titel: "Foto's op de site", uitleg: "De foto's onder de lessen." },

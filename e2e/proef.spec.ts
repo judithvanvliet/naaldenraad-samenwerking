@@ -625,9 +625,8 @@ test("Judith verplaatst een les en mailt de deelnemers, en opent het account van
   await page.getByRole("button", { name: "Nieuwe mail ophalen" }).click();
   const gesprekken = page.getByRole("list", { name: "Gesprekken" });
   await expect(gesprekken.getByRole("button")).toHaveCount(2);
-  await page.getByRole("button", { name: /^Via de site/ }).click();
-  await expect(gesprekken.getByRole("button")).toHaveCount(1);
-  await page.getByRole("button", { name: /^Cursisten/ }).click();
+  // Alleen mail van mensen met een account komt binnen, dus er valt niets te filteren.
+  await expect(page.getByRole("button", { name: /^(Via de site|Cursisten)/ })).toHaveCount(0);
   await gesprekken.getByRole("button", { name: /Sanne Voorbeeld/ }).click();
   await page.getByRole("button", { name: "Bekijk account" }).click();
   const klant = page.getByRole("region", { name: "Gegevens van Sanne Voorbeeld" });

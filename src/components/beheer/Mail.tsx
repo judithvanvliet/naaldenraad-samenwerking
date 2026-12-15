@@ -21,13 +21,6 @@ const wanneer = (iso: string) => {
 
 const meervoud = (n: number, een: string, meer: string) => `${n} ${n === 1 ? een : meer}`;
 
-const SOORTEN = [
-  { id: "alles", naam: "Alles" },
-  { id: "cursist", naam: "Cursisten" },
-  { id: "site", naam: "Via de site" },
-] as const;
-const SOORT_LABEL = { cursist: "Cursist", site: "Via de site" } as const;
-
 const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
   const [lijst, setLijst] = useState<Gesprek[] | null>(null);
   const [fout, setFout] = useState("");
@@ -36,7 +29,6 @@ const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
   const [metAfgehandeld, setMetAfgehandeld] = useState(false);
   const [gekozen, setGekozen] = useState<string | null>(null);
   const [wie, setWie] = useState<Map<string, Afzender>>(new Map());
-  const [soort, setSoort] = useState<(typeof SOORTEN)[number]["id"]>("alles");
 
   const laad = useCallback(async () => {
     try {
@@ -70,9 +62,7 @@ const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
     onVeranderd?.();
   };
 
-  const open = (lijst ?? []).filter((g) => metAfgehandeld || !g.afgehandeld);
-  const soortVan = (g: Gesprek) => wie.get(g.email)?.soort ?? "site";
-  const zichtbaar = open.filter((g) => soort === "alles" || soortVan(g) === soort);
+  const zichtbaar = (lijst ?? []).filter((g) => metAfgehandeld || !g.afgehandeld);
   const gesprek = (lijst ?? []).find((g) => g.id === gekozen) ?? null;
 
   return (
@@ -93,29 +83,6 @@ const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
       )}
       <p role="status" className={melding ? "m-0 font-semibold text-aubergine" : "sr-only"}>{melding}</p>
       {fout && <p role="alert" className="m-0 font-semibold text-fout">{fout}</p>}
-
-      {wie.size > 0 && (
-        <div role="group" aria-label="Welke mail wil je zien?" className="flex flex-wrap gap-2">
-          {SOORTEN.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              aria-pressed={soort === x.id}
-              onClick={() => {
-                setSoort(x.id);
-                setGekozen(null);
-              }}
-              className={cn(
-                "min-h-[44px] cursor-pointer rounded-full border-[1.5px] px-4 text-[0.9375rem] font-semibold",
-                soort === x.id ? "border-magenta bg-magenta text-white" : "border-oudroze bg-white text-aubergine hover:border-aubergine",
-              )}
-              style={{ fontFamily: "inherit" }}
-            >
-              {x.naam} ({x.id === "alles" ? open.length : open.filter((g) => soortVan(g) === x.id).length})
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className={cn("min-w-0", gekozen && "hidden lg:block")}>
@@ -149,7 +116,6 @@ const Mail = ({ onVeranderd }: { onVeranderd?: () => void }) => {
                     {wie.get(g.email)?.naam && <span className="text-[0.9375rem]">{wie.get(g.email)?.naam}</span>}
                     <span className="break-all text-[0.9375rem] text-gedempt">{g.email}</span>
                     <span className="text-sm text-gedempt">
-                      {wie.has(g.email) && `${SOORT_LABEL[soortVan(g)]} · `}
                       {wanneer(g.laatste_op)}
                       {g.afgehandeld ? " · afgehandeld" : ""}
                     </span>
