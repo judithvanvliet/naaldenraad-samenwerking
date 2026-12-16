@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Pagina niet gevonden</title>
+<script>
+/* GitHub Pages kent de adressen binnen de testversie niet. Stuur ze door naar /test/, dat zet het adres weer terug. */
+(function () {
+  var l = window.location;
+  if (l.pathname.indexOf("/test/") === 0 && !/[?&]pad=/.test(l.search)) {
+    l.replace("/test/?pad=" + encodeURIComponent(l.pathname + l.search) + l.hash);
+  }
+})();
+</script>
+</head>
+<body><p>Deze pagina bestaat niet. <a href="/">Naar de samenwerkingspagina</a></p></body>
+</html>
